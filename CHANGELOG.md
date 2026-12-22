@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 2026-12-22
+
+- **No more hitch from the census:** the count of the Zone's artifacts after each load, emission and
+  psi storm ran inside one frame and held it for 17 to 40 ms. It now takes about half a
+  millisecond a frame for a second or two.
+
 ## 1.2.0 — 2026-12-22
 
 - **Fewer spoilers** (MCM, off by default): an entry shows only what you have learned. Heard of

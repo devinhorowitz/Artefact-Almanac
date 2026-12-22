@@ -21,7 +21,7 @@ all once every book on the way is read. The jailbreak still shows everything.
     almanac_page.tree(sec, have)     the crafting tree view: its layers, rows and nodes in words
 --]]
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 -- the page's tabs, in order: every artifact, then junk, then each tier as the game shows it, then
 -- the rest. A group's tier is the configs' (see shown_tier): tier 1 holds the configs' tier 2

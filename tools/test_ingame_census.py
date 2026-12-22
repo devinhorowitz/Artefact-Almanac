@@ -5,8 +5,8 @@ some the despawner saw days ago), artifacts the player, a stalker, a box and a m
 whose owner is gone, a container and a non-artifact, and m_data's levels due a roll. Checked: the
 counts per level, owners, sections, sources and ages, the due list, the JSON (it parses, keys
 sorted, strings escaped), the summary line, the schedule (the waits after a load and a storm,
-each census once, other interactions ignored), and that an error or an unwritable log stays
-inside the census.
+each census once, other interactions ignored), the walk (a fixed share of ids a frame, every id
+once, one census at a time), and that an error or an unwritable log stays inside the census.
 
     python test_ingame_census.py            the real script
     python test_ingame_census.py MUTANT     a broken copy (see MUTANTS); the run must fail
@@ -30,8 +30,8 @@ MUTANTS = {
     "actor_owner": ("    if pid == AC_ID then\n", "    if false then\n"),
     "gone_owner": ('    if not p then\n        return "other"', '    if not p then\n        return nil'),
     "box_owner": ("    if IsInvbox(p) then\n", "    if false then\n"),
-    "kinds": ("            if KINDS[kind] then\n", "            if true then\n"),
-    "source": ('add(e.by, dao[id] and "dao" or fields[id] and "field" or "other")', 'add(e.by, "other")'),
+    "kinds": ("    if not KINDS[kind] then\n", "    if false then\n"),
+    "source": ('add(e.by, w.dao[id] and "dao" or w.fields[id] and "field" or "other")', 'add(e.by, "other")'),
     "age_days": ("local days = sec / 86400", "local days = sec / 3600"),
     "past_limit": ("    if sec >= D.limit then\n", "    if false then\n"),
     "no_upvalues": ("            up[name] = v\n", ""),
@@ -41,19 +41,30 @@ MUTANTS = {
     "no_walk": ("    if sim.iterate_objects then\n", "    if false then\n"),
     "walk_by_id_skips": ("    for id = 1, MAX_ID do\n", "    for id = 1, 105 do\n"),
     "due_any": ("            if yes then\n", "            if true then\n"),
-    "due_sorted": ("    table.sort(c.due)\n", ""),
+    "due_sorted": ("    table.sort(out)\n    return out\n", "    return out\n"),
     "no_wait": ("AFTER_LOAD_MS = 45000", "AFTER_LOAD_MS = 0"),
     "storm_wait": ('queue("emission", AFTER_STORM_MS)', 'queue("emission", 0)'),
     "psi": ('    elseif name == "psi_storm_end" then\n', '    elseif false then\n'),
     "any_interaction": ('    if typ ~= "anomalies" then\n', '    if false then\n'),
-    "every_update": ("            table.remove(pending, i)\n            run(p.cause)\n",
-                     "            run(p.cause)\n            i = i + 1\n"),
+    "every_update": ("            table.remove(pending, i)\n", ""),
+    "one_frame": ("IDS_PER_FRAME = 1000 ", "IDS_PER_FRAME = 65534 "),
+    "ids_skipped": ("    for id = w.id + 1, last do\n", "    for id = w.id + 2, last do\n"),
+    "ids_twice": ("    for id = w.id + 1, last do\n", "    for id = w.id, last do\n"),
+    "stops_early": ("    return last == MAX_ID\n", "    return last > 60000\n"),
+    "never_done": ("        walk = nil\n        w.c.ms", "        w.c.ms"),
+    "walk_dropped": ("    walk = walk or begin(cause)\n", "    walk = begin(cause)\n"),
+    "two_at_once": ("    if walk then\n        advance()\n        return\n    end\n",
+                    "    if walk then\n        advance()\n    end\n"),
+    "first_only": ("    for i = 1, #pending do\n", "    for i = 1, 1 do\n"),
+    "broken_stays": ("    if not ok then\n        walk = nil\n", "    if not ok then\n"),
+    "frames_uncounted": ("    w.c.frames = w.c.frames + 1\n", ""),
+    "time_of_last_frame": ("    w.sec = w.sec + (os.clock() - t0)\n", "    w.sec = os.clock() - t0\n"),
     "overwrite": ('io.open(path(), "a")', 'io.open(path(), "w")'),
-    "unguarded": ("            run(p.cause)\n        else", "            take(p.cause)\n        else"),
-    "log_failure_stops": ('        local ok2, err2 = pcall(function()\n            local f = assert(io.open(path(), "a"))\n'
-                          '            f:write(to_json(c), "\\n")\n            f:close()\n        end)\n',
-                          '        local f = assert(io.open(path(), "a"))\n        f:write(to_json(c), "\\n")\n'
-                          '        f:close()\n        local ok2, err2 = true, nil\n'),
+    "unguarded": ("    local ok, err = pcall(frame, cause)\n", "    local ok, err = true, frame(cause)\n"),
+    "log_failure_stops": ('    local ok, err = pcall(function()\n        local f = assert(io.open(path(), "a"))\n'
+                          '        f:write(to_json(c), "\\n")\n        f:close()\n    end)\n',
+                          '    local f = assert(io.open(path(), "a"))\n    f:write(to_json(c), "\\n")\n'
+                          '    f:close()\n    local ok, err = true, nil\n'),
     "quote": ("if ch == '\"' then return '\\\\\"' end", "if ch == '\"' then return '\"' end"),
     "unsorted": ("        table.sort(keys)\n", ""),
     "no_real": ('    c.real = os.date("%Y-%m-%d %H:%M:%S")\n', ""),
@@ -84,7 +95,12 @@ GV_LEVEL = { [10] = 1, [20] = 2 }
 BROKEN = false
 function alife()
     if BROKEN then error("alife broke") end
-    local sim = { object = function(_, id) CALLS = CALLS + 1 return OBJ[id] end,
+    local sim = { object = function(_, id)
+                      CALLS = CALLS + 1
+                      SEEN[id] = (SEEN[id] or 0) + 1
+                      CLOCK = CLOCK + 1e-6
+                      return OBJ[id]
+                  end,
                   level_name = function(_, lid) return LEVELS[lid] end }
     -- Modded Exes' walk over the alife's objects; a true result would stop it
     if WALK then
@@ -96,8 +112,11 @@ function alife()
     end
     return sim
 end
-CALLS = 0
+CALLS, SEEN = 0, {}
 WALK = true
+-- the clock moves a millionth of a second with each lookup, so a census's time is known
+CLOCK = 100
+os.clock = function() return CLOCK end
 function game_graph()
     return { vertex = function(_, gv) return { level_id = function() return GV_LEVEL[gv] end } end }
 end
@@ -202,22 +221,38 @@ def main():
             with open(log_file, encoding="utf-8") as f:
                 return [json.loads(x) for x in f.read().splitlines()]
 
-        def tick(ms):
+        def tick(ms, frames=70):
+            """ms pass, then this many frames: enough for one whole census unless told otherwise"""
             g.NOW = g.NOW + ms
-            cb.actor_on_update(0)
+            for _ in range(frames):
+                cb.actor_on_update(0)
 
         # a load: nothing until 45 s have passed, then one census, once
         cb.actor_on_first_update()
-        g.CALLS = 0
+        g.CALLS, g.SEEN = 0, lua.eval("{}")
         tick(44000)
-        eq("before the wait", len(lines()), 0)
-        tick(1000)
+        eq("before the wait", (len(lines()), g.CALLS), (0, 0))
+        # frame by frame: each looks at its share of the ids and no more (a few lookups besides are
+        # owners'), and the line comes with the last
+        tick(1000, 0)
+        shares = []
+        while not lines() and len(shares) < 100:
+            before = g.CALLS
+            cb.actor_on_update(0)
+            shares.append(g.CALLS - before)
+        eq("frames", len(shares), 66)
+        eq("a frame's share", all(1000 <= x <= 1010 for x in shares[:-1]) and shares[-1] == 534, True)
         eq("after the wait", len(lines()), 1)
+        owners = {2, 3, 4, 999}     # looked up again for what they hold
+        seen = dict(g.SEEN)
+        eq("every id once", all(seen.get(i) == 1 for i in range(1, 65535) if i not in owners), True)
+        eq("no id past the last", set(seen) <= set(range(1, 65535)), True)
         tick(1000)
         tick(60000)
         eq("only once", len(lines()), 1)
         c = lines()[0]
-        eq("the alife's walk, not 65k lookups", g.CALLS < 50, True)
+        eq("frames in the line", c["frames"], 66)
+        eq("its whole time", c["ms"], 65.5)
         eq("cause", c["cause"], "load")
         eq("level", c["level"], "l01_escape")
         eq("date", c["date"], "2012-05-14 08:30")
@@ -240,14 +275,18 @@ def main():
         eq("escaped", '"af_\\"odd\\"":1' in raw, True)
         summ = [x for x in g.LOG.values() if x.startswith("[almanac-census]")]
         eq("summary", summ, ["[almanac-census] 2012-05-14 08:30 (load) on l01_escape: 4 free here, "
-                             "2 free elsewhere, 5 owned, 2 levels due, %s ms" % c["ms"]])
+                             "2 free elsewhere, 5 owned, 2 levels due, 65.5 ms over 66 frames"])
 
-        # without the walk, id by id: the same census
-        walked = lua.eval("to_json")(lua.eval("take")("load")["levels"])
+        # each_object (the survey, the finds and the catalog use it): the alife's own walk where the
+        # exes have it, else id by id; every object once either way, whatever fn returns
+        walk_all = lua.eval("function() local t = {} each_object(function(se) t[se.id] = (t[se.id] or 0) + 1 "
+                            "return true end) return t end")
+        objects = {i for i in g.OBJ.keys()}
+        g.CALLS = 0
+        eq("each_object: the walk", dict(walk_all()), {i: 1 for i in objects})
+        eq("the alife's walk, not 65k lookups", g.CALLS, 0)
         g.WALK = False
-        c2 = lua.eval("take")("load")
-        eq("id by id: the same levels", lua.eval("to_json")(c2["levels"]), walked)
-        eq("id by id: Garbage ages", dict(c2["levels"]["l02_garbage"]["ages"]), {"1-2 days": 1, "2 days or more": 1})
+        eq("each_object: id by id", dict(walk_all()), {i: 1 for i in objects if i != 0})
         g.WALK = True
         # the despawner's state, read: its limit, its kept sections; an older copy's fields
         D = lua.eval("despawner")()
@@ -276,18 +315,50 @@ def main():
         tick(30000)
         tick(30000)
         eq("psi storm", [x["cause"] for x in lines()], ["load", "emission", "psi storm"])
+        for x in lines()[1:]:
+            eq("the same world, the same count (%s)" % x["cause"], (x["levels"], x["kinds"]), (c["levels"], c["kinds"]))
 
-        # a census that breaks logs the error and the game's update goes on
-        g.BROKEN = True
+        # one that falls due while another runs waits for it, and each is whole; one queued later but
+        # due sooner isn't held up by the first in line
         cb.actor_on_interaction("anomalies", None, "emission_end")
-        try:
+        tick(30000, 10)
+        cb.actor_on_interaction("anomalies", None, "psi_storm_end")
+        g.CALLS = 0
+        tick(30000, 1)
+        eq("one census at a time", 1000 <= g.CALLS <= 1010, True)
+        tick(0, 55)
+        eq("the first is done, the second waits", [x["cause"] for x in lines()][3:], ["emission"])
+        tick(0, 66)
+        eq("then the second", [x["cause"] for x in lines()][3:], ["emission", "psi storm"])
+        eq("both whole", [(x["frames"], x["levels"]) for x in lines()[3:]], [(66, c["levels"])] * 2)
+        cb.actor_on_first_update()
+        cb.actor_on_interaction("anomalies", None, "emission_end")
+        tick(30000)
+        eq("due sooner, queued later", [x["cause"] for x in lines()][5:], ["emission"])
+        tick(15000)
+        eq("and the load's after it", [x["cause"] for x in lines()][5:], ["emission", "load"])
+
+        # a census that breaks, at its start or halfway, logs the error once; the game's update goes on,
+        # and the next census is whole
+        for what, frames in (("at its start", 0), ("halfway", 30)):
+            def errors():
+                return len([x for x in g.LOG.values() if x.startswith("! [almanac-census] ") and "alife broke" in x])
+            before, had = len(lines()), errors()
+            cb.actor_on_interaction("anomalies", None, "emission_end")
+            tick(30000, frames)
+            g.BROKEN = True
+            try:
+                tick(0)
+                eq("an error stays inside, logged once (%s)" % what, errors() - had, 1)
+            except Exception as e:
+                fails.append("an error escaped the census (%s): %s" % (what, str(e).splitlines()[0]))
+            g.BROKEN = False
+            tick(0)
+            eq("no line for a broken census (%s)" % what, len(lines()), before)
+            cb.actor_on_interaction("anomalies", None, "psi_storm_end")
             tick(30000)
-            eq("an error stays inside", any(x.startswith("! [almanac-census] ") and "alife broke" in x
-                                            for x in g.LOG.values()), True)
-        except Exception as e:
-            fails.append("an error escaped the census: %s" % str(e).splitlines()[0])
-        g.BROKEN = False
-        eq("no line for a broken census", len(lines()), 3)
+            eq("the next is whole (%s)" % what, [(x["frames"], x["levels"]) for x in lines()[before:]],
+               [(66, c["levels"])])
 
         # a log that can't be written still gives the summary line
         g.OUTDIR = os.path.join(tmp, "no", "such", "dir").replace("\\", "/")
