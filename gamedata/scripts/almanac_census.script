@@ -10,14 +10,18 @@ $app_data_root$\almanac_census.jsonl and a summary line in the game's log.
 
 The waits let the arrival's rolls and the despawner run first: the fields roll at the first
 update, Dynamic Anomalies on arrival, and an emission's field roll right as it ends.
+
+The count is spread over frames, IDS_PER_FRAME object ids at a time (a second or two in all): done in
+one frame it was a hitch of 17 to 40 ms.
 --]]
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 FILE = "almanac_census.jsonl"
 
 AFTER_LOAD_MS = 45000       -- the wait after a load before its census
 AFTER_STORM_MS = 30000      -- the wait after an emission or psi storm ends
 MAX_ID = 65534
+IDS_PER_FRAME = 1000        -- how many object ids a census looks at in one frame
 
 local KINDS = { i_arty = true, i_arty_junk = true }
 
@@ -178,51 +182,72 @@ function game_date()
     return string.format("%04d-%02d-%02d %02d:%02d", Y, M, D, h, m)
 end
 
--- one census of the alife; nothing in it is changed
-function take(cause)
-    local t0 = os.clock()
-    local sim = alife()
-    local now = game.get_game_time()
-    local c = { v = 1, version = VERSION, cause = cause, date = game_date(), levels = {}, due = {},
-                kinds = {} }
-    c.level = level and level.name and level.name() or "?"
-    -- the real time, so a test session's lines can be told from play by when it ran
-    c.real = os.date("%Y-%m-%d %H:%M:%S")
-    local dao = dao_ids()
-    local fields = bind_anomaly_zone and bind_anomaly_zone.parent_zones_by_artefact_id or {}
-    local D = despawner()
-    each_object(function(se)
-        if IsArtefact(se) then
-            local id = se.id
-            local sec = se:section_name()
-            local kind = SYS_GetParam(0, sec, "kind", "")
-            if KINDS[kind] then
-                add(c.kinds, kind)
-                local e = level_entry(c, level_of(se))
-                local who = owner_of(sim, se)
-                if who then
-                    add(e.owned, who)
-                else
-                    e.free = e.free + 1
-                    add(e.sections, sec)
-                    add(e.by, dao[id] and "dao" or fields[id] and "field" or "other")
-                    add(e.ages, age_of(id, now, D))
-                end
-            end
-        end
-    end)
+-- the levels due their post-emission roll, sorted
+local function due_levels()
+    local out = {}
     local m_data = alife_storage_manager and alife_storage_manager.get_state()
     local due = m_data and m_data.artefact_respawn_levels
     if type(due) == "table" then
         for name, yes in pairs(due) do
             if yes then
-                c.due[#c.due + 1] = name
+                out[#out + 1] = name
             end
         end
     end
-    table.sort(c.due)
-    c.ms = math.floor((os.clock() - t0) * 10000 + 0.5) / 10
-    return c
+    table.sort(out)
+    return out
+end
+
+-- the census under way, or nil: { c = the census so far, id = the last object id looked at, sec = the
+-- seconds it has used, now, dao, fields, D = the time and the trackers it began with }
+local walk
+
+local function begin(cause)
+    local c = { v = 1, version = VERSION, cause = cause, date = game_date(), levels = {}, due = due_levels(),
+                kinds = {}, frames = 0 }
+    c.level = level and level.name and level.name() or "?"
+    -- the real time, so a test session's lines can be told from play by when it ran
+    c.real = os.date("%Y-%m-%d %H:%M:%S")
+    return { c = c, id = 0, sec = 0, now = game.get_game_time(), dao = dao_ids(), D = despawner(),
+             fields = bind_anomaly_zone and bind_anomaly_zone.parent_zones_by_artefact_id or {} }
+end
+
+-- count one server object, if it's an artifact; nothing in the alife is changed
+local function count(w, sim, se)
+    if not IsArtefact(se) then
+        return
+    end
+    local id = se.id
+    local sec = se:section_name()
+    local kind = SYS_GetParam(0, sec, "kind", "")
+    if not KINDS[kind] then
+        return
+    end
+    add(w.c.kinds, kind)
+    local e = level_entry(w.c, level_of(se))
+    local who = owner_of(sim, se)
+    if who then
+        add(e.owned, who)
+    else
+        e.free = e.free + 1
+        add(e.sections, sec)
+        add(e.by, w.dao[id] and "dao" or w.fields[id] and "field" or "other")
+        add(e.ages, age_of(id, w.now, w.D))
+    end
+end
+
+-- look at the next ids; true once it has looked at them all
+local function step(w)
+    local sim = alife()
+    local last = math.min(w.id + IDS_PER_FRAME, MAX_ID)
+    for id = w.id + 1, last do
+        local se = sim:object(id)
+        if se then
+            count(w, sim, se)
+        end
+    end
+    w.id = last
+    return last == MAX_ID
 end
 
 -- JSON, with object keys sorted so that two censuses of one world read the same
@@ -285,28 +310,45 @@ function summary(c)
             owned = owned + n
         end
     end
-    return string.format("%s (%s) on %s: %s free here, %s free elsewhere, %s owned, %s levels due, %s ms",
-        c.date, c.cause, c.level, free, elsewhere, owned, #c.due, c.ms)
+    return string.format("%s (%s) on %s: %s free here, %s free elsewhere, %s owned, %s levels due, %s ms over %s frames",
+        c.date, c.cause, c.level, free, elsewhere, owned, #c.due, c.ms, c.frames)
 end
 
--- take a census and write it; nothing it meets can break the game's update
-function run(cause)
+-- write a finished census: its line in the file, its summary in the game's log
+local function write(c)
     local ok, err = pcall(function()
-        local c = take(cause)
-        local ok2, err2 = pcall(function()
-            local f = assert(io.open(path(), "a"))
-            f:write(to_json(c), "\n")
-            f:close()
-        end)
-        if not ok2 then
-            printf("! [almanac-census] the log: %s", tostring(err2))
-        end
-        printf("[almanac-census] %s", summary(c))
+        local f = assert(io.open(path(), "a"))
+        f:write(to_json(c), "\n")
+        f:close()
     end)
     if not ok then
+        printf("! [almanac-census] the log: %s", tostring(err))
+    end
+    printf("[almanac-census] %s", summary(c))
+end
+
+local function frame(cause)
+    local t0 = os.clock()
+    walk = walk or begin(cause)
+    local w = walk
+    local done = step(w)
+    w.c.frames = w.c.frames + 1
+    w.sec = w.sec + (os.clock() - t0)
+    if done then
+        walk = nil
+        w.c.ms = math.floor(w.sec * 10000 + 0.5) / 10
+        write(w.c)
+    end
+end
+
+-- one frame's share of the census under way, or of a new one for this cause; nothing it meets can
+-- break the game's update
+local function advance(cause)
+    local ok, err = pcall(frame, cause)
+    if not ok then
+        walk = nil
         printf("! [almanac-census] %s", tostring(err))
     end
-    return ok
 end
 
 -- the censuses waiting to run: { at = time_global ms, cause = string }
@@ -331,19 +373,22 @@ local function actor_on_interaction(typ, obj, name)
     end
 end
 
+-- one census at a time: another that falls due meanwhile waits for it
 local function actor_on_update()
+    if walk then
+        advance()
+        return
+    end
     if #pending == 0 then
         return
     end
     local now = time_global()
-    local i = 1
-    while i <= #pending do
+    for i = 1, #pending do
         local p = pending[i]
         if now >= p.at then
             table.remove(pending, i)
-            run(p.cause)
-        else
-            i = i + 1
+            advance(p.cause)
+            return
         end
     end
 end

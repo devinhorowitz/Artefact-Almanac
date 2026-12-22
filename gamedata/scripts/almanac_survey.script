@@ -20,7 +20,7 @@ answer is read from the world as it is when the word is sent.
 Saved by almanac_found under m_data.almanac.survey, plain values (state and restore).
 --]]
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 -- the networks, in the order "the best of the three" breaks a tie: who speaks, and his portrait
 NETWORKS = { "ecolog", "csky", "isg" }
