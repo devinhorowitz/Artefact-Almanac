@@ -12,7 +12,7 @@ The waits let the arrival's rolls and the despawner run first: the fields roll a
 update, Dynamic Anomalies on arrival, and an emission's field roll right as it ends.
 --]]
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 FILE = "almanac_census.jsonl"
 
 AFTER_LOAD_MS = 45000       -- the wait after a load before its census
@@ -84,27 +84,84 @@ local function dao_ids()
     return ids
 end
 
--- the despawner's age bucket for an artifact: when it first saw it lying free (it looks on each
--- arrival, and releases one after 5 game days)
-function age_of(id, now)
-    local seen = grok_artefact_despawner and grok_artefact_despawner.artefacts_spawned_time
-    local t = type(seen) == "table" and seen[id]
-    if not t then
+-- every server object, once each, by the alife's own walk (Modded Exes' iterate_objects, which
+-- GAMMA 0.9.5.1 uses in place of its 65k-id scans), else id by id. fn's result is dropped: a true
+-- one would stop the walk
+function each_object(fn)
+    local sim = alife()
+    if sim.iterate_objects then
+        sim:iterate_objects(function(se)
+            if se then
+                fn(se)
+            end
+        end)
+        return
+    end
+    for id = 1, MAX_ID do
+        local se = sim:object(id)
+        if se then
+            fn(se)
+        end
+    end
+end
+
+DESPAWN_LIMIT = 259200      -- game seconds the despawner lets one lie (3 days) when it can't be read
+
+-- Artefacts Reinvention's despawner as the Almanac reads it, or nil without one: { times = id ->
+-- { Y, M, D, h, m, s, ms } (when it first saw one lying free), limit = the game seconds it lets one
+-- lie, keep = the sections it never releases }. Since GAMMA's 2026-11-18 dev2 (in 0.9.5.1) its state
+-- is file-local, so it's read from delete_artefacts's upvalues, afresh each time (each load hands
+-- the despawner a new table); an older copy's module fields when there are none
+function despawner()
+    local G = grok_artefact_despawner
+    if type(G) ~= "table" then
+        return nil
+    end
+    local up = {}
+    local fn = G.delete_artefacts
+    if type(fn) == "function" and type(debug) == "table" and type(debug.getupvalue) == "function" then
+        for i = 1, 255 do
+            local ok, name, v = pcall(debug.getupvalue, fn, i)
+            if not ok or name == nil then
+                break
+            end
+            up[name] = v
+        end
+    end
+    local function read(k)
+        if up[k] ~= nil then
+            return up[k]
+        end
+        local ok, v = pcall(function() return G[k] end)
+        return ok and v or nil
+    end
+    local times, keep = read("artefacts_spawned_time"), read("ah_af_sections")
+    return { times = type(times) == "table" and times or {}, keep = type(keep) == "table" and keep or {},
+             limit = tonumber(read("af_spawn_duration_limit")) or DESPAWN_LIMIT }
+end
+
+-- the despawner's age bucket for an artifact: since it first saw it lying free (it looks on each
+-- arrival, and releases one at the next arrival past its limit)
+function age_of(id, now, D)
+    D = D or despawner()
+    local t = D and D.times[id]
+    if type(t) ~= "table" then
         return "unseen"
     end
     local ok, sec = pcall(function() return now:diffSec(grok_artefact_despawner.t2c(t)) end)
     if not ok or type(sec) ~= "number" then
         return "unseen"
     end
+    if sec >= D.limit then
+        return "past the limit"
+    end
     local days = sec / 86400
     if days < 1 then
         return "under 1 day"
-    elseif days < 3 then
-        return "1-3 days"
-    elseif days < 5 then
-        return "3-5 days"
+    elseif days < 2 then
+        return "1-2 days"
     end
-    return "5 days or more"
+    return "2 days or more"
 end
 
 local function level_entry(c, name)
@@ -133,9 +190,10 @@ function take(cause)
     c.real = os.date("%Y-%m-%d %H:%M:%S")
     local dao = dao_ids()
     local fields = bind_anomaly_zone and bind_anomaly_zone.parent_zones_by_artefact_id or {}
-    for id = 1, MAX_ID do
-        local se = sim:object(id)
-        if se and IsArtefact(se) then
+    local D = despawner()
+    each_object(function(se)
+        if IsArtefact(se) then
+            local id = se.id
             local sec = se:section_name()
             local kind = SYS_GetParam(0, sec, "kind", "")
             if KINDS[kind] then
@@ -148,11 +206,11 @@ function take(cause)
                     e.free = e.free + 1
                     add(e.sections, sec)
                     add(e.by, dao[id] and "dao" or fields[id] and "field" or "other")
-                    add(e.ages, age_of(id, now))
+                    add(e.ages, age_of(id, now, D))
                 end
             end
         end
-    end
+    end)
     local m_data = alife_storage_manager and alife_storage_manager.get_state()
     local due = m_data and m_data.artefact_respawn_levels
     if type(due) == "table" then

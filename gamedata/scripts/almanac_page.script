@@ -7,6 +7,13 @@ What the player knows: an artifact they have found (almanac_found: one has been 
 inventory), one they carry, one whose PDA Guide article is open, or everything with MCM's jailbreak. An unknown artifact is listed as unknown, and only once some way of
 the Zone makes it (a field, Dynamic Anomalies, a recipe); a known one is always listed.
 
+With MCM's "Fewer spoilers" an entry shows only what the player has learned, worked out each time
+it's shown, so it holds for entries opened before the option was on. Heard of only: its name, how
+it was heard of, and the survey. Once held (or in the Guide): what the inventory shows of it too,
+whether the detector in the slot senses it, the levels where the player picked one up, recipes from
+the books they have read (an unread one is named, with where it comes from), and what it takes in
+all once every book on the way is read. The jailbreak still shows everything.
+
     almanac_page.groups()            the left column: { { id, name, known, total }, ... }
     almanac_page.rows(group)         the middle column: { { sec, name, known }, ... }
     almanac_page.entry(sec, have)    the right column: { name, sec, known, blocks = { { heading,
@@ -14,7 +21,7 @@ the Zone makes it (a field, Dynamic Anomalies, a recipe); a known one is always 
     almanac_page.tree(sec, have)     the crafting tree view: its layers, rows and nodes in words
 --]]
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 -- the page's tabs, in order: every artifact, then junk, then each tier as the game shows it, then
 -- the rest. A group's tier is the configs' (see shown_tier): tier 1 holds the configs' tier 2
@@ -47,6 +54,12 @@ function jailbreak()
     return ok and v == true
 end
 
+-- MCM's "Fewer spoilers": an entry shows only what the player has learned (not with the jailbreak)
+function fewer()
+    local ok, v = pcall(function() return ui_mcm and ui_mcm.get("almanac/spoilers") end)
+    return ok and v == true and not jailbreak()
+end
+
 function found(sec)
     return almanac_found ~= nil and almanac_found.is_found(sec) == true
 end
@@ -56,13 +69,10 @@ function learned(sec)
     return almanac_found ~= nil and almanac_found.is_learned(sec) == true
 end
 
--- whether the player knows an artifact: the jailbreak, a find, carrying one, or its Guide article
--- open
-function known(sec, have)
-    if jailbreak() then
-        return true
-    end
-    if found(sec) or learned(sec) then
+-- whether the player has had one in hand, or read of it in the Guide: a find, carrying one, or its
+-- Guide article open (not just heard of)
+function in_hand(sec, have)
+    if found(sec) then
         return true
     end
     if have and (have[sec] or 0) > 0 then
@@ -72,6 +82,18 @@ function known(sec, have)
         return ui_pda_encyclopedia_tab.is_unlocked_article("encyclopedia_artefacts_" .. sec)
     end)
     return ok and open == true
+end
+
+-- whether the player knows an artifact: the jailbreak, a find, carrying one, its Guide article open,
+-- or heard of
+function known(sec, have)
+    if jailbreak() then
+        return true
+    end
+    if learned(sec) then
+        return true
+    end
+    return in_hand(sec, have)
 end
 
 -- whether the Zone makes it some way the catalog sees: a field, Dynamic Anomalies, a recipe
@@ -408,6 +430,15 @@ function source_text(C, item)
     return table.concat(out, ". ") .. "."
 end
 
+-- a recipe's parts, a line each, an artifact's a link to it
+local function part_lines(lines, C, r, eager)
+    for _, p in ipairs(r.parts) do
+        local art = C.artifacts[p[1]] and p[1] or nil
+        lines[#lines + 1] = { f("st_almanac_part", name_of(p[1]), almanac_trees.amount(p[2], eager)),
+                              art and "body" or "dim", art }
+    end
+end
+
 -- each recipe that makes it. The one the trees take first: its book (and, while it's unread, where
 -- the book comes from), then a line per part, an artifact's a link to it. The others dimmed, a
 -- line each
@@ -428,11 +459,7 @@ local function made_block(C, a, eager)
             if src then
                 lines[#lines + 1] = { src, "dim" }
             end
-            for _, p in ipairs(r.parts) do
-                local art = C.artifacts[p[1]] and p[1] or nil
-                lines[#lines + 1] = { f("st_almanac_part", name_of(p[1]), almanac_trees.amount(p[2], eager)),
-                                      art and "body" or "dim", art }
-            end
+            part_lines(lines, C, r, eager)
         elseif r then
             lines[#lines + 1] = { f("st_almanac_made_other", book_text(r.book), parts_text(r.parts, eager)), "dim" }
         end
@@ -456,14 +483,20 @@ local function into_block(C, a)
     return { heading = t("st_almanac_h_into"), lines = lines }
 end
 
--- who may ask the player for one: the player's own tasks that ask now, then the givers of fetch
--- tasks that can ask for it, by name and by faction
-local function wanted_block(C, a)
+-- the player's own tasks that ask for one now, a line each
+local function asking_lines(a)
     local lines = {}
     local ok, now = pcall(function() return almanac_learn and almanac_learn.asking(a.sec) end)
     for _, who in ipairs(ok and now or {}) do
         lines[#lines + 1] = { f("st_almanac_wanted_now", who), "good" }
     end
+    return lines
+end
+
+-- who may ask the player for one: the player's own tasks that ask now, then the givers of fetch
+-- tasks that can ask for it, by name and by faction
+local function wanted_block(C, a)
+    local lines = asking_lines(a)
     local W = C.wanted
     if W and W.arts[a.sec] then
         local names = sorted_names(W.names)
@@ -564,6 +597,169 @@ local function need_block(C, a, have, eager, range)
     return { heading = t("st_almanac_h_need"), lines = lines }
 end
 
+-- the survey's block: the word on it, and the question to ask; nil when it fails (logged)
+local function survey_block(sec)
+    local ok, sb = pcall(function() return almanac_survey and almanac_survey.block(sec) end)
+    if not ok then
+        printf("! [almanac-page] the survey: %s", tostring(sb))
+    end
+    return ok and sb or nil
+end
+
+-- "Fewer spoilers"' own blocks ------------------------------------------------------------------
+
+-- whether the detector in the slot senses it, as using it would show; nil without one
+local function slot_detector_block(sec)
+    local ok, d, listed = pcall(function() return almanac_survey.detector_lists(sec) end)
+    if not ok or not d then
+        return nil
+    end
+    local name = name_of(d)
+    return { heading = t("st_almanac_h_detectors"),
+             lines = { listed and { f("st_almanac_spoil_senses", name), "body" } or { f("st_almanac_spoil_not_senses", name), "dim" } } }
+end
+
+-- where the player has picked one up off the ground; the rest of where the Zone makes it untold
+local function seen_block(a)
+    local ok, list = pcall(function() return almanac_found.seen_on(a.sec) end)
+    local names = {}
+    for i, lvl in ipairs(ok and list or {}) do
+        names[i] = t(lvl)
+    end
+    if #names == 0 then
+        return { heading = t("st_almanac_h_where"), lines = { { t("st_almanac_spoil_where_none"), "dim" } } }
+    end
+    local lines = { { f("st_almanac_spoil_seen", joined(names)), "body" }, { t("st_almanac_spoil_where_more"), "dim" } }
+    return { heading = t("st_almanac_h_where"), lines = lines }
+end
+
+-- each recipe that makes it, as the books read tell it: a read book's recipe in full (the first one
+-- with the tree's link while every book on the way is read), an unread book's only by its name and
+-- where it comes from
+local function made_block_read(C, a, eager, whole)
+    local by_key = {}
+    for _, r in ipairs(C.recipes) do
+        by_key[r.key] = r
+    end
+    local lines, first = {}, true
+    for _, key in ipairs(a.made_by) do
+        local r = by_key[key]
+        if r and not almanac_trees.book_known(r.book) then
+            lines[#lines + 1] = { f("st_almanac_spoil_in_book", name_of(r.book)), "warn" }
+            local src = source_text(C, r.book)
+            if src then
+                lines[#lines + 1] = { src, "dim" }
+            end
+        elseif r and first then
+            first = false
+            if whole then
+                lines[#lines + 1] = { t("st_almanac_tree_open"), "body", a.sec, "tree" }
+            end
+            lines[#lines + 1] = { f("st_almanac_made_book", book_text(r.book)), "body" }
+            part_lines(lines, C, r, eager)
+        elseif r then
+            lines[#lines + 1] = { f("st_almanac_made_other", book_text(r.book), parts_text(r.parts, eager)), "dim" }
+        end
+    end
+    if #lines == 0 then
+        lines[1] = { t("st_almanac_made_none"), "dim" }
+    end
+    return { heading = t("st_almanac_h_made"), lines = lines }
+end
+
+-- what it goes into straight away, by the recipes of books read; how many more the unread ones hold
+local function into_block_read(C, a)
+    local by_key = {}
+    for _, r in ipairs(C.recipes) do
+        by_key[r.key] = r
+    end
+    local lines, hidden = {}, 0
+    for _, u in ipairs(almanac_trees.up(a.sec, C)) do
+        if u.depth == 1 then
+            local r = by_key[u.via]
+            if r and almanac_trees.book_known(r.book) then
+                lines[#lines + 1] = { C.artifacts[u.sec].name, "body", u.sec }
+            else
+                hidden = hidden + 1
+            end
+        end
+    end
+    if hidden > 0 then
+        lines[#lines + 1] = { f("st_almanac_spoil_into_unread", hidden), "dim" }
+    end
+    if #lines == 0 then
+        lines[1] = { t("st_almanac_into_none"), "dim" }
+    end
+    return { heading = t("st_almanac_h_into"), lines = lines }
+end
+
+-- who asks for one now, by the player's own tasks; nil when no one does
+local function asking_block(a)
+    local lines = asking_lines(a)
+    if #lines == 0 then
+        return nil
+    end
+    return { heading = t("st_almanac_h_wanted"), lines = lines }
+end
+
+-- the books on the way to making one (the trees' first recipes) not read yet, by name, most of a
+-- chain's first: { book, ... }; {} when all are read or nothing makes it
+function unread_books(sec, eager, C)
+    local tt = almanac_trees.totals(sec, eager, C)
+    local out = {}
+    for book in pairs(tt and tt.books or {}) do
+        if not almanac_trees.book_known(book) then
+            out[#out + 1] = book
+        end
+    end
+    table.sort(out, function(x, y) return name_of(x) < name_of(y) end)
+    return out
+end
+
+-- in place of the totals and what's missing while a book on the way is unread: each such book and
+-- where it comes from
+local function unread_block(C, books)
+    local lines = { { t("st_almanac_spoil_totals_unread"), "dim" } }
+    for _, b in ipairs(books) do
+        lines[#lines + 1] = { f("st_almanac_need_book", name_of(b), source_text(C, b) or ""), "warn" }
+    end
+    return { heading = t("st_almanac_h_need"), lines = lines }
+end
+
+-- the entry with "Fewer spoilers": heard of only, its name, how it was heard of and the survey; once
+-- held, what the inventory shows and what the player has learned (see the top of this file)
+local function entry_fewer(e, C, a, have, supply, range, eager)
+    local function put(b)
+        if b then
+            e.blocks[#e.blocks + 1] = b
+        end
+    end
+    if not in_hand(a.sec, have) then
+        e.bare = true
+        e.kind, e.weight, e.description = nil, nil, nil
+        put({ lines = { { t("st_almanac_spoil_heard"), "dim" } } })
+        put(survey_block(a.sec))
+        put(asking_block(a))
+        return e
+    end
+    local unread = unread_books(a.sec, eager, C)
+    put(slot_detector_block(a.sec))
+    put(seen_block(a))
+    put(survey_block(a.sec))
+    if #a.made_by > 0 then
+        put(made_block_read(C, a, eager, #unread == 0))
+    end
+    put(into_block_read(C, a))
+    put(asking_block(a))
+    if #unread == 0 then
+        put(totals_block(C, a, eager))
+        put(need_block(C, a, supply, eager, range))
+    else
+        put(unread_block(C, unread))
+    end
+    return e
+end
+
 -- the entry for an artifact, or for an unknown one only that it's unknown
 function entry(sec, have)
     -- the page's own fill crafts with its supply (the stashes in range too); a caller's have alone
@@ -593,6 +789,9 @@ function entry(sec, have)
     else
         e.found = { t("st_almanac_not_found"), "dim" }
     end
+    if fewer() then
+        return entry_fewer(e, C, a, have, supply, range, eager)
+    end
     local function put(b)
         if b then
             e.blocks[#e.blocks + 1] = b
@@ -600,12 +799,7 @@ function entry(sec, have)
     end
     put(detectors_block(C, a))
     put(where_block(C, a))
-    -- the survey: the word on it, and the question to ask
-    local ok, sb = pcall(function() return almanac_survey and almanac_survey.block(sec) end)
-    if not ok then
-        printf("! [almanac-page] the survey: %s", tostring(sb))
-    end
-    put(ok and sb or nil)
+    put(survey_block(sec))
     put(made_block(C, a, eager))
     put(into_block(C, a))
     put(wanted_block(C, a))
@@ -639,6 +833,9 @@ function tree(sec, have)
     local C = almanac_data.catalog()
     local a = C.artifacts[sec]
     local eager = almanac_trees.eager_now()
+    if a and fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0) then
+        return nil
+    end
     local L = a and almanac_trees.layers(sec, supply, eager, C)
     if not L then
         return nil

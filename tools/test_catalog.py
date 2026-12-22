@@ -44,7 +44,7 @@ MUTANTS = {
     "dao_random": ("            a.dao_random = true\n", "            a.dao_random = false\n"),
     "untranslated": ('name = game.translate_string(SYS_GetParam(0, sec, "inv_name", sec))',
                      'name = SYS_GetParam(0, sec, "inv_name", sec)'),
-    "zones_once": ("                if not seen[key] then\n", "                if true then\n"),
+    "zones_once": ("            if not seen[key] then\n", "            if true then\n"),
     "zone_error": ("local ok, ini = pcall(se.spawn_ini, se)", "local ok, ini = true, se:spawn_ini()"),
     "cfg_case": ('return (string.lower(path):gsub("/", "\\\\"))', 'return (path:gsub("/", "\\\\"))'),
     "zone_level": ("lvl = lok and lvl or \"?\"", "lvl = \"?\""),
@@ -74,6 +74,8 @@ EXTRA = {
         "[trader]\n[trade_generic_buy]\naf_a = 1, 1\nitm_artefactskit = 1, 1\n[supplies_1]\nrecipe_basic_4 = 1, 1\naf_d = 1, 1\n",
     "base/configs/items/settings/fetch_list.ltx":
         "[fetch_list]\nartefacts\nsupplies\n[artefacts]\naf_a = true\n[supplies]\nammo_x = true\n",
+    # a mod's addition to it, as Heart of the Zone makes one: read by both sides
+    "gamma/mods/m1/gamedata/configs/items/settings/mod_fetch_list_m.ltx": "![artefacts]\naf_b = true\n",
     "base/configs/misc/task/task_manager.ltx":
         "[x_task_1]\nfetch_func = %=setup_fetch_task(x_task_1_fetch:artefacts:1:1)%\nsim_communities = stalker\n"
         "[sim_default_ecolog_trader_task_2]\nfetch_func = %=setup_fetch_task(sim_default_ecolog_trader_task_2_fetch:artefacts:1:1)%\n"
@@ -105,6 +107,7 @@ function ini_file(path)
              r_line_ex = function(_, s, i) local kv = GROUPS[s][i + 1] return true, kv[1], kv[2] end }
 end
 alife = function() return { object = function() return nil end } end
+almanac_census = { each_object = function(fn) end }
 game_graph = function() return {} end
 game = { translate_string = function(s) return s end }
 bind_anomaly_zone = { custom_fields = { l03u_agr_underground = {
@@ -189,7 +192,7 @@ def main():
         if out["sources"] != want:
             fails.append("sources: %r" % out["sources"])
         got = (out["wanted"], out["wanted_tasks"], out["wanted_factions"], out["wanted_givers"])
-        if got != (["af_a"], 3, ["ecolog", "stalker"], ["yan_x"]):
+        if got != (["af_a", "af_b"], 3, ["ecolog", "stalker"], ["yan_x"]):
             fails.append("wanted: %r" % (got,))
         try:
             fails += custom_checks(script)

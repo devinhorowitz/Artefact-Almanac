@@ -29,6 +29,7 @@ SCRIPT = os.environ.get("ALMANAC_DATA_SCRIPT",
                         os.path.join(HERE, "..", "gamedata", "scripts", "almanac_data.script"))
 TREES = os.environ.get("ALMANAC_TREES_SCRIPT",
                        os.path.join(HERE, "..", "gamedata", "scripts", "almanac_trees.script"))
+CENSUS = os.path.join(HERE, "..", "gamedata", "scripts", "almanac_census.script")
 TRADERS = os.environ.get("ALMANAC_TRADERS",
                          os.path.join(HERE, "..", "gamedata", "configs", "plugins", "almanac_traders.ltx"))
 
@@ -185,6 +186,8 @@ def lua_catalog():
     text, _ = svfs.read("scripts\\drx_da_main_artefacts.script")
     if text is not None:
         g.drx_da_main_artefacts = g.run_module(text, "drx_da_main_artefacts")
+    # the census's object walk, which the catalog's zone scan uses
+    g.almanac_census = g.run_module(open(CENSUS, encoding="utf-8").read(), "almanac_census")
     src = open(SCRIPT, encoding="utf-8").read()
     mod = g.run_module(src, "almanac_data")
     g.almanac_data = mod
@@ -251,7 +254,7 @@ def expected(c):
                    and any("item_count" in (m.get("sections") or []) for m in r["mentions"])}
                for b, r in books.items()}
     wanted = sorted(sec for sec, a in c["artifacts"].items()
-                    if any(m["kind"] == "task" and m["file"] == "configs\\items\\settings\\fetch_list.ltx"
+                    if any(m["kind"] == "task" and re.search(r"\\items\\settings\\(mod_)?fetch_list(_[^\\]*)?\.ltx$", m["file"])
                            for m in a["mentions"]))
     return {"artifacts": arts, "groups": c["groups"]["registered"],
             "recipes": sorted(r["key"] for r in c["recipes"]), "fields": len(c["fields"]),

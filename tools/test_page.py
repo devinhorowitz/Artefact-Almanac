@@ -27,7 +27,7 @@ TREES = os.path.join(SCRIPTS, "almanac_trees.script")
 MUTANTS = {
     "carried": ("    if have and (have[sec] or 0) > 0 then\n", "    if false then\n"),
     "guide": ('return ok and open == true', 'return false'),
-    "jailbreak": ("    if jailbreak() then\n        return true\n    end\n    if found(sec)", "    if found(sec)"),
+    "jailbreak": ("    if jailbreak() then\n        return true\n    end\n    if learned(sec)", "    if learned(sec)"),
     "unknown_leaks": ('        return { sec = sec, known = false, name = t("st_almanac_unknown"),',
                       '        return { sec = sec, known = false, name = a.name,'),
     "listed": ("    return known(a.sec, have) or turns_up(a)\n", "    return true\n"),
@@ -44,8 +44,8 @@ MUTANTS = {
     "into_depth": ('u.depth == 1 and name or f("st_almanac_into_later", name)', "name"),
     "need_missing": ('for _, l in ipairs(count_lines(C, nd.missing, "warn")) do', 'for _, l in ipairs({}) do'),
     "sort_quotes": ("""return string.lower((name:gsub('^[%s"\\'\\171\\187]+', "")))""", "return string.lower(name)"),
-    "found_known": ("    if found(sec) or learned(sec) then\n        return true\n    end\n", "    if learned(sec) then\n        return true\n    end\n"),
-    "learned_known": ("    if found(sec) or learned(sec) then\n", "    if found(sec) then\n"),
+    "found_known": ("function in_hand(sec, have)\n    if found(sec) then\n", "function in_hand(sec, have)\n    if false then\n"),
+    "learned_known": ("    if learned(sec) then\n        return true\n    end\n    return in_hand", "    if false then\n        return true\n    end\n    return in_hand"),
     "heard_line": ("    elseif heard then\n", "    elseif false then\n"),
     "found_count": ("        if found(sec) then\n            n = n + 1\n", "        if true then\n            n = n + 1\n"),
     "group_hidden": ('        if total > 0 or g.id == "all" then\n', "        if true then\n"),
@@ -63,7 +63,7 @@ MUTANTS = {
     "wanted_now": ("for _, who in ipairs(ok and now or {}) do", "for _, who in ipairs({}) do"),
     "wanted_listed": ("    if W and W.arts[a.sec] then\n", "    if W then\n"),
     "caption_found": ("                if found(sec) then\n                    fd = fd + 1\n", "                if false then\n                    fd = fd + 1\n"),
-    "supply_need": ("    put(need_block(C, a, supply, eager, range))", "    put(need_block(C, a, have, eager, range))"),
+    "supply_need": ("    put(need_block(C, a, supply, eager, range))\n    return e\n", "    put(need_block(C, a, have, eager, range))\n    return e\n"),
     "stash_note": ('    if range then\n        lines[#lines + 1] = { f("st_almanac_need_stashes", range), "dim" }',
                    '    if false then\n        lines[#lines + 1] = { f("st_almanac_need_stashes", range), "dim" }'),
     "supply_caller": ("    if have == nil and _supply then\n", "    if _supply then\n"),
@@ -71,8 +71,8 @@ MUTANTS = {
     "leads_none": ('        return w ~= nil and w.kind ~= "none"\n', '        return w ~= nil\n'),
     "lead_row": ('name = w and w.lvl and f("st_almanac_lead_row", a.name, t(w.lvl)) or a.name', 'name = a.name'),
     "leads_caption": ('        return f("st_almanac_leads_caption", g.name, g.total)\n', ''),
-    "survey_block": ("    put(ok and sb or nil)\n", ""),
-    "tree_link": ('{ t("st_almanac_tree_open"), "body", a.sec, "tree" }', '{ t("st_almanac_tree_open"), "body", a.sec }'),
+    "survey_block": ("    return ok and sb or nil\n", "    return nil\n"),
+    "tree_link": ('{ t("st_almanac_tree_open"), "body", a.sec, "tree" }\n            local unread', '{ t("st_almanac_tree_open"), "body", a.sec }\n            local unread'),
     "tree_book_short": ('return n:match("(%S+%s+%S*%d%S*)%s*$") or n', "return n"),
     "tree_unread": ("unread = unread or not almanac_trees.book_known(b)", "unread = false"),
     "tree_zone": ("        if #order > 0 then\n            layers = layers + 1\n", "        if true then\n            layers = layers + 1\n"),
@@ -89,6 +89,24 @@ MUTANTS = {
     "totals_items": ('local head = o > 0 and f("st_almanac_totals_items", tt.crafts, n_arts, m, o) or',
                      'local head = false and f("st_almanac_totals_items", tt.crafts, n_arts, m, o) or'),
     "tree_sum_items": ('out.sum = o > 0 and f("st_almanac_tree_sum_items"', 'out.sum = false and f("st_almanac_tree_sum_items"'),
+    # "Fewer spoilers"
+    "fewer_off": ("    return ok and v == true and not jailbreak()\n", "    return false\n"),
+    "fewer_jailbreak": ("    return ok and v == true and not jailbreak()\n", "    return ok and v == true\n"),
+    "heard_bare": ("    if not in_hand(a.sec, have) then\n        e.bare = true\n", "    if false then\n        e.bare = true\n"),
+    "held_carried": ("function in_hand(sec, have)\n    if found(sec) then\n        return true\n    end\n    if have and (have[sec] or 0) > 0 then\n",
+                     "function in_hand(sec, have)\n    if found(sec) then\n        return true\n    end\n    if false then\n"),
+    "unread_recipe_parts": ("        if r and not almanac_trees.book_known(r.book) then\n", "        if false then\n"),
+    "tree_link_whole": ("            if whole then\n", "            if true then\n"),
+    "into_hidden_count": ("                hidden = hidden + 1\n", ""),
+    "into_read_only": ("            if r and almanac_trees.book_known(r.book) then\n", "            if r then\n"),
+    "asking_only": ("        put(survey_block(a.sec))\n        put(asking_block(a))\n        return e\n", "        put(survey_block(a.sec))\n        put(wanted_block(C, a))\n        return e\n"),
+    "seen_line": ('{ f("st_almanac_spoil_seen", joined(names)), "body" }, ', ""),
+    "seen_none": ("    if #names == 0 then\n", "    if false then\n"),
+    "slot_senses": ('listed and { f("st_almanac_spoil_senses", name), "body" } or { f("st_almanac_spoil_not_senses", name), "dim" }',
+                    'listed and { f("st_almanac_spoil_not_senses", name), "dim" } or { f("st_almanac_spoil_senses", name), "body" }'),
+    "unread_totals": ("    if #unread == 0 then\n        put(totals_block(C, a, eager))\n", "    if true then\n        put(totals_block(C, a, eager))\n"),
+    "tree_fewer": ("    if a and fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0) then\n",
+                   "    if false then\n"),
 }
 
 WORLD = r"""
@@ -433,6 +451,97 @@ def main():
         eq("and logged", list(g.LOGGED.values()), ["! [almanac-page] the survey: %s"])
         lua.execute("LEADS = {}")
         eq("no leads, no tab", [x[0] for x in groups(carry_b)].count("leads"), 0)
+        g.almanac_survey = None
+
+        # "Fewer spoilers": heard of only, the name, how it was heard of, the survey and who asks for
+        # one now; nothing of where, recipes, detectors or what the inventory would show
+        lua.execute('STR.st_almanac_spoil_heard = "HEARD ONLY" STR.st_almanac_spoil_senses = "senses: %s" '
+                    'STR.st_almanac_spoil_not_senses = "not: %s" STR.st_almanac_spoil_seen = "seen: %s" '
+                    'STR.st_almanac_spoil_where_more = "MORE" STR.st_almanac_spoil_where_none = "NONE" STR.st_almanac_spoil_in_book = "in %s" '
+                    'STR.st_almanac_spoil_into_unread = "%s unread" STR.st_almanac_spoil_totals_unread = "READ FIRST" '
+                    'SLOT = nil '
+                    'almanac_survey = { block = function(sec) return { heading = "SURVEY", lines = { { "ask", "body", sec, "survey" } } } end, '
+                    'detector_lists = function(sec) if not SLOT then return nil, false end '
+                    'for _, a in ipairs(SLOT.list) do if a == sec then return SLOT.sec, true end end return SLOT.sec, false end } '
+                    'SEEN = {} almanac_found.seen_on = function(sec) return SEEN[sec] or {} end')
+        g.MCM["almanac/spoilers"] = True
+        eq("fewer: on", P.fewer(), True)
+        g.HEARD["c"] = lua.table_from({"date": "15.05.2012", "how": "on the radio"})
+        g.ASKING["c"] = lua.table_from(["Sidorovich"])
+        e = P.entry("c", none)
+        eq("fewer: heard of, bare", (e.bare, e.kind, e.weight, e.description), (True, None, None, None))
+        eq("fewer: heard of, its line", (e.name, e.found[1], e.found[2]), ("Cee", "Heard of 15.05.2012: on the radio", "heading"))
+        ee = entry("c", none)
+        eq("fewer: heard of, its blocks", ee["blocks"], [(None, [("HEARD ONLY", "dim", None)]), ("SURVEY", [("ask", "body", "c")]),
+                                                        ("st_almanac_h_wanted", [("Task for Sidorovich", "good", None)])])
+        eq("fewer: heard of tells nothing more", any(w in repr(ee) for w in ("DAO", "lvl", "Vol1", "Bee", "Sakharov")), False)
+        g.ASKING["c"] = None
+        eq("fewer: heard of, no asking block", [b[0] for b in entry("c", none)["blocks"]], [None, "SURVEY"])
+        eq("fewer: heard of, no tree", P.tree("c", none), None)
+        # held: what the inventory shows, the detector in the slot, where picked up, an unread book's
+        # recipe by its name and where it comes from, and what it takes only once every book is read
+        g.SLOT = lua.table_from({"sec": "det_bear", "list": lua.table_from(["c"])})
+        g.SEEN["c"] = lua.table_from(["lvl2", "lvl7"])
+        have_c = lua.table_from({"c": 1})
+        e = P.entry("c", have_c)
+        eq("fewer: held, not bare", (e.bare, e.kind), (None, "Artifact 2"))
+        ee = entry("c", have_c)
+        B = dict(ee["blocks"])
+        eq("fewer: held, its blocks", [b[0] for b in ee["blocks"]], ["st_almanac_h_detectors", "st_almanac_h_where", "SURVEY",
+                                                                     "st_almanac_h_made", "st_almanac_h_into", "st_almanac_h_need"])
+        eq("fewer: the slot's detector", B["st_almanac_h_detectors"], [("senses: Bear", "body", None)])
+        eq("fewer: where picked up", B["st_almanac_h_where"], [("seen: lvl2, lvl7", "body", None), ("MORE", "dim", None)])
+        eq("fewer: an unread book's recipe", B["st_almanac_h_made"], [("in Vol1", "warn", None), ("Sold by Prof H, Prof S.", "dim", None)])
+        eq("fewer: what it takes, once read", B["st_almanac_h_need"],
+           [("READ FIRST", "dim", None), ("unread: Vol1. Sold by Prof H, Prof S.", "warn", None)])
+        eq("fewer: no DAO lists", "DAO" in repr(ee), False)
+        eq("fewer: no tree while a book is unread", P.tree("c", have_c), None)
+        g.NOTES["encyclopedia__notes_book1"] = True
+        B = dict(entry("c", have_c)["blocks"])
+        eq("fewer: a read book's recipe, the tree's link", B["st_almanac_h_made"],
+           [("st_almanac_tree_open", "body", "c"), ("Book: Vol1", "body", None), ("Bee x2", "body", "b")])
+        eq("fewer: the totals once read", "st_almanac_h_totals" in B, True)
+        eq("fewer: a tree once read", P.tree("c", have_c) is not None, True)
+        # a read book whose chain goes through an unread one: its recipe, but no tree and no totals
+        r_b = [r for r in lst(g.CAT.recipes) if r.key == "r_b"][0]
+        r_b.book = "book2"
+        B = dict(entry("c", have_c)["blocks"])
+        eq("fewer: no tree's link while a book below is unread", B["st_almanac_h_made"],
+           [("Book: Vol1", "body", None), ("Bee x2", "body", "b")])
+        eq("fewer: the unread book below", B["st_almanac_h_need"][1][0], "unread: Vol2. Carried by Master, Legend (2-4%).")
+        r_b.book = "recipe_basic_0"
+        g.NOTES["encyclopedia__notes_book1"] = None
+        # what it goes into: by the books read; how many more unread ones hold
+        carry_b2 = lua.table_from({"b": 1})
+        ee = entry("b", carry_b2)
+        B = dict(ee["blocks"])
+        eq("fewer: into, unread books counted", B["st_almanac_h_into"], [("2 unread", "dim", None)])
+        eq("fewer: the slot's detector doesn't sense it", B["st_almanac_h_detectors"], [("not: Bear", "dim", None)])
+        eq("fewer: where, none picked up", B["st_almanac_h_where"], [("NONE", "dim", None)])
+        eq("fewer: no task lists", "st_almanac_h_wanted" in B, False)
+        eq("fewer: b's blocks", [b[0] for b in ee["blocks"]], ["st_almanac_h_detectors", "st_almanac_h_where", "SURVEY",
+                                                               "st_almanac_h_made", "st_almanac_h_into", "st_almanac_h_totals",
+                                                               "st_almanac_h_need"])
+        g.NOTES["encyclopedia__notes_book1"] = True
+        eq("fewer: into, a read book's", dict(entry("b", carry_b2)["blocks"])["st_almanac_h_into"],
+           [("Cee", "body", "c"), ("1 unread", "dim", None)])
+        g.NOTES["encyclopedia__notes_book1"] = None
+        g.SLOT = None
+        eq("fewer: no detector in the slot, no block", "st_almanac_h_detectors" in dict(entry("b", carry_b2)["blocks"]), False)
+        # a find or the Guide counts as held
+        g.FOUND["z"] = lua.table_from({"date": "16.05.2012", "how": "picked up"})
+        eq("fewer: a find counts as held", P.entry("z", none).bare, None)
+        g.FOUND["z"] = None
+        g.ARTICLES["encyclopedia_artefacts_z"] = True
+        eq("fewer: the Guide's counts as held", P.entry("z", none).bare, None)
+        g.ARTICLES["encyclopedia_artefacts_z"] = None
+        # the jailbreak shows everything; off, everything again
+        g.MCM["almanac/jailbreak"] = True
+        eq("fewer: not under the jailbreak", (P.fewer(), "st_almanac_h_totals" in dict(entry("c", none)["blocks"])), (False, True))
+        g.MCM["almanac/jailbreak"] = None
+        g.MCM["almanac/spoilers"] = None
+        eq("fewer off: everything again", "st_almanac_h_totals" in dict(entry("c", none)["blocks"]), True)
+        g.HEARD["c"] = None
         g.almanac_survey = None
     except Exception as ex:
         fails.append("the run crashed: %s" % str(ex).splitlines()[0])

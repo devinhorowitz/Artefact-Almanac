@@ -66,6 +66,9 @@
 	<string id="st_almanac_got_ground">
 		<text>подобран</text>
 	</string>
+	<string id="st_almanac_got_given">
+		<text>получен</text>
+	</string>
 	<string id="st_almanac_got_craft">
 		<text>сделан Плавильщиком артефактов</text>
 	</string>
@@ -503,5 +506,44 @@
 	</string>
 	<string id="ui_mcm_almanac_survey_wait_max_desc">
 		<text>Ответ приходит в случайный момент между кратчайшим и самым долгим ожиданием и ждёт, пока пройдёт выброс или пси-шторм.</text>
+	</string>
+	<string id="st_almanac_now_held">
+		<text>Впервые в руках: %s</text>
+	</string>
+	<string id="st_almanac_spoilers_on">
+		<text>Меньше спойлеров (MCM)</text>
+	</string>
+	<string id="ui_mcm_almanac_spoilers">
+		<text>Меньше спойлеров</text>
+	</string>
+	<string id="ui_mcm_almanac_spoilers_desc">
+		<text>Статья показывает только то, что вы узнали, в том числе уже открытые. Если вы о нём только слышали: название и откуда вы о нём узнали. Когда он побывал у вас в руках: то, что о нём показывает инвентарь, видит ли его ваш детектор, локации, где вы его подбирали, и рецепты из прочитанных книг. «Показать всё» отменяет этот режим.</text>
+	</string>
+	<string id="st_almanac_spoil_heard">
+		<text>Пока только слухи. Найдите такой, чтобы узнать больше.</text>
+	</string>
+	<string id="st_almanac_spoil_senses">
+		<text>Ваш детектор «%s» его видит.</text>
+	</string>
+	<string id="st_almanac_spoil_not_senses">
+		<text>Ваш детектор «%s» его не видит.</text>
+	</string>
+	<string id="st_almanac_spoil_seen">
+		<text>Вы подбирали его: %s</text>
+	</string>
+	<string id="st_almanac_spoil_where_none">
+		<text>Вы ещё не подбирали его с земли. Здесь появятся уровни, где он вам попадётся.</text>
+	</string>
+	<string id="st_almanac_spoil_where_more">
+		<text>Остальное узнаете по мере находок.</text>
+	</string>
+	<string id="st_almanac_spoil_in_book">
+		<text>В книге «%s», которую вы ещё не прочитали.</text>
+	</string>
+	<string id="st_almanac_spoil_into_unread">
+		<text>Ещё %s — в непрочитанных книгах.</text>
+	</string>
+	<string id="st_almanac_spoil_totals_unread">
+		<text>Сколько всего нужно, станет видно, когда прочитаете все книги по пути.</text>
 	</string>
 </string_table>
