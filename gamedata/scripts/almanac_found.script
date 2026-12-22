@@ -7,7 +7,17 @@ changes nothing.
 
 A find keeps when, where and how; the place is put into words only when shown, by the game's own
 news helper ("in Cordon, near the rookie village"), so it follows the language. A new find is a PDA
-message unless MCM's "Messages" is off.
+message unless MCM's "Messages" is off: one message for what comes in together (a stash emptied at
+once), and its own words for an artifact first heard of.
+
+Every artifact picked up off the ground also counts its level (not only the first): where the
+player has found that the Zone makes it, which the page shows when MCM's "Fewer spoilers" is on.
+One that was the player's already counts nowhere: one made in their pack (a task's reward), or one
+they dropped and took back.
+
+On a save's first load with the Almanac, what the player had already stored is no news: the
+artifacts lying in boxes then (a stash holds real items only once it has been opened) are noted,
+and taking one later is a find without a message.
 
 Saved with the game under its own key, m_data.almanac, plain values only, with a schema version,
 the survey's questions and leads beside the finds.
@@ -23,6 +33,13 @@ local KINDS = { i_arty = true, i_arty_junk = true }
 local found = {}        -- section -> { y, mo, d, h, mi, lvl, how = { kind, who, place } }
 local learned = {}      -- section -> the same, for an artifact heard of before it was found
 local scanned = false   -- the load-time scan has run; messages only after it
+local seen = {}         -- section -> { level = how many picked up off the ground there }
+local stored = {}       -- object id -> true: an artifact in a box at the save's first load with the Almanac
+local owned = {}        -- object id -> its section: has been the player's (made in their pack, carried, or taken)
+local first = false     -- this load is the save's first with the Almanac: note what's stored
+
+BATCH_MS = 1500         -- finds this close after the first share its message
+local queue = { new = {}, held = {} }   -- what the next message names, and when it goes (queue.due)
 
 local function T(id)
     return game.translate_string(id)
@@ -59,8 +76,8 @@ local function name_of(sec)
     return n and T(n) or sec
 end
 
--- one PDA message for the artifacts found at once
-local function notify(list)
+-- one PDA message naming a list of artifacts, in a string's words
+local function notify(list, id)
     if not db.actor or #list == 0 then
         return
     end
@@ -68,12 +85,27 @@ local function notify(list)
     for i, sec in ipairs(list) do
         names[i] = name_of(sec)
     end
-    local text = string.format(T("st_almanac_new_entry"), table.concat(names, ", "))
+    local text = string.format(T(id), table.concat(names, ", "))
     if not news() then
         printf("[almanac] PDA (silenced): %s", text)
         return
     end
     db.actor:give_game_news(T("st_almanac_title"), text, "ui_inGame2_Predmet_poluchen", 0, 5000, 0)
+end
+
+-- the queued messages, now: what's new in the Almanac, then what was heard of and is now in hand
+function flush()
+    local new, held = queue.new, queue.held
+    queue = { new = {}, held = {} }
+    notify(new, "st_almanac_new_entry")
+    notify(held, "st_almanac_now_held")
+end
+
+-- queue an artifact for the next message ("new" or "held"); it goes BATCH_MS after the first
+local function announce(kind, a)
+    local list = queue[kind]
+    list[#list + 1] = a
+    queue.due = queue.due or time_global() + BATCH_MS
 end
 
 -- count a section as found, with how (a table, or a function that makes it, run only for a new
@@ -90,7 +122,7 @@ function mark(sec, quiet, how)
     at.how = how
     found[a] = at
     if not quiet then
-        notify({ a })
+        announce(learned[a] and "held" or "new", a)
     end
     return a
 end
@@ -110,7 +142,7 @@ function learn(sec, how, quiet)
     at.how = how
     learned[a] = at
     if not quiet then
-        notify({ a })
+        announce("new", a)
     end
     return a
 end
@@ -127,6 +159,30 @@ end
 -- when, where and how an artifact was found: { y, mo, d, h, mi, lvl, how }, or nil
 function found_at(sec)
     return found[sec]
+end
+
+-- the levels where the player has picked one up off the ground, most first: { level, ... } (a
+-- first find from the ground before the count began counts too)
+function seen_on(sec)
+    local n = {}
+    for lvl, k in pairs(seen[sec] or {}) do
+        n[lvl] = k
+    end
+    local at = found[sec]
+    if at and at.lvl and at.how and at.how.kind == "ground" then
+        n[at.lvl] = math.max(n[at.lvl] or 0, 1)
+    end
+    local list = {}
+    for lvl in pairs(n) do
+        list[#list + 1] = lvl
+    end
+    table.sort(list, function(x, y)
+        if n[x] ~= n[y] then
+            return n[x] > n[y]
+        end
+        return x < y
+    end)
+    return list
 end
 
 -- how many of a list of sections are found (all of them without a list)
@@ -182,7 +238,7 @@ end
 -- the ways a find can come, and whether its words name someone; news, task, pda and talk are how
 -- an artifact is heard of (learn)
 local WAYS = { stash = false, ground = false, craft = false, carried = false, loot = false,
-               body = true, trade = true, gift = true, news = true, task = true, pda = true, talk = true }
+               given = false, body = true, trade = true, gift = true, news = true, task = true, pda = true, talk = true }
 
 -- how and where a find came, in words ("bought from Sakharov in Yantar, ..."); the level alone for
 -- a find with no how
@@ -212,9 +268,9 @@ local function living(gui, partner)
     return gui.npc_is_companion == true or (partner.alive ~= nil and partner:alive() == true)
 end
 
--- how an item the player just took came: from the window that's open, the Melter's, a talk, or
--- the ground
-local function take_source()
+-- how an item the player just took came: from the window that's open, the Melter's, a talk, the
+-- ground, or straight into the pack (own: it was the player's before they took it)
+local function take_source(own)
     local gui = ui_inventory and ui_inventory.GUI
     if gui and gui:IsShown() and (gui.mode == "loot" or gui.mode == "trade") then
         local ok, partner = pcall(gui.GetPartner, gui)
@@ -240,7 +296,7 @@ local function take_source()
         local npc = get_speaker and get_speaker(true)
         return { kind = "gift", who = npc and npc:character_name(), place = place_of(npc or db.actor) }
     end
-    return { kind = "ground", place = place_of(db.actor) }
+    return { kind = own and "given" or "ground", place = place_of(db.actor) }
 end
 
 local function carried()
@@ -258,14 +314,101 @@ local function scan()
     end, db.actor)
 end
 
+-- whether a server object lies in an inventory box
+local function in_box(sim, se)
+    local pid = se and se.parent_id
+    local p = pid and pid < 65535 and sim:object(pid)
+    return p and IsInvbox(p) and true or false
+end
+
+-- what lies in boxes now: an artifact, or a container of one
+local function note_stored()
+    local sim = alife()
+    almanac_census.each_object(function(se)
+        if artifact_of(se:section_name()) and in_box(sim, se) then
+            stored[se.id] = true
+        end
+    end)
+end
+
+-- the stored ones no box holds any more (a stalker took one, or it's gone)
+local function prune_stored()
+    local sim = alife()
+    for id in pairs(stored) do
+        if not in_box(sim, sim:object(id)) then
+            stored[id] = nil
+        end
+    end
+end
+
 local function actor_on_first_update()
     scan()
     scanned = true
+    local ok, err = pcall(first and note_stored or prune_stored)
+    if not ok then
+        printf("! [almanac] what's stored: %s", tostring(err))
+    end
+    first = false
 end
 
 local function actor_on_item_take(obj)
-    if obj then
-        mark(obj:section(), not scanned, scanned and take_source or carried)
+    if not obj then
+        return
+    end
+    local sec = obj:section()
+    local id = obj:id()
+    local own = owned[id] == sec
+    owned[id] = sec
+    if stored[id] then
+        stored[id] = nil
+        local how = take_source(true)
+        if how.kind == "given" then
+            how.kind = "stash"      -- out of its box with no window open
+        end
+        mark(sec, true, how)
+        return
+    end
+    if not scanned then
+        mark(sec, true, carried)
+        return
+    end
+    local a = artifact_of(sec)
+    if not a then
+        return
+    end
+    local how = take_source(own)
+    if how.kind == "ground" then
+        local lvl = level.name()
+        seen[a] = seen[a] or {}
+        seen[a][lvl] = (seen[a][lvl] or 0) + 1
+    end
+    mark(sec, false, how)
+end
+
+-- an item a script makes or releases: made in the player's pack (id 0 is the player), it's theirs;
+-- made anywhere else, or gone, its id is no one's
+local function note_made(se, made)
+    owned[se.id] = made and se.parent_id == 0 and se:section_name() or nil
+end
+
+-- the base game counts what scripts make and release through alife_record; watch it (artifacts have
+-- no register callback here: their class isn't a scripted one)
+local function watch_made()
+    local record = alife_record
+    if type(record) ~= "function" then
+        return
+    end
+    _G.alife_record = function(se, made, ...)
+        if se then
+            pcall(note_made, se, made)
+        end
+        return record(se, made, ...)
+    end
+end
+
+local function actor_on_update()
+    if queue.due and time_global() >= queue.due then
+        flush()
     end
 end
 
@@ -308,26 +451,60 @@ local function read_all(t)
     return out
 end
 
--- the survey's questions and leads (almanac_survey) go in the same key
+-- the survey's questions and leads (almanac_survey) go in the same key, and the ids still stored
 local function save_state(m_data)
     local ok, survey = pcall(function() return almanac_survey and almanac_survey.state() end)
+    local ids = {}
+    for id in pairs(stored) do
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+    local counts = {}
+    for sec, lv in pairs(seen) do
+        counts[sec] = {}
+        for lvl, k in pairs(lv) do
+            counts[sec][lvl] = k
+        end
+    end
     m_data.almanac = { v = SCHEMA, found = plain_all(found), learned = plain_all(learned),
-                       survey = ok and survey or nil }
+                       survey = ok and survey or nil, stored = ids, seen = counts }
 end
 
+-- a save with no key at all hasn't been played with the Almanac (a new game sends no load_state)
 local function load_state(m_data)
     local d = m_data.almanac
+    first = d == nil
     found = read_all(type(d) == "table" and d.found)
     learned = read_all(type(d) == "table" and d.learned)
+    seen = {}
+    for sec, lv in pairs(type(d) == "table" and type(d.seen) == "table" and d.seen or {}) do
+        if type(sec) == "string" and type(lv) == "table" then
+            seen[sec] = {}
+            for lvl, k in pairs(lv) do
+                if type(lvl) == "string" and tonumber(k) then
+                    seen[sec][lvl] = tonumber(k)
+                end
+            end
+        end
+    end
+    stored = {}
+    for _, id in ipairs(type(d) == "table" and type(d.stored) == "table" and d.stored or {}) do
+        if type(id) == "number" then
+            stored[id] = true
+        end
+    end
     if almanac_survey then
         pcall(almanac_survey.restore, type(d) == "table" and d.survey or nil)
     end
     scanned = false
+    queue = { new = {}, held = {} }
 end
 
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
     RegisterScriptCallback("actor_on_item_take", actor_on_item_take)
+    RegisterScriptCallback("actor_on_update", actor_on_update)
+    watch_made()
     RegisterScriptCallback("save_state", save_state)
     RegisterScriptCallback("load_state", load_state)
 end

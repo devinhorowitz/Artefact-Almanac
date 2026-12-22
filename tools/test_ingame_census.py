@@ -33,6 +33,13 @@ MUTANTS = {
     "kinds": ("            if KINDS[kind] then\n", "            if true then\n"),
     "source": ('add(e.by, dao[id] and "dao" or fields[id] and "field" or "other")', 'add(e.by, "other")'),
     "age_days": ("local days = sec / 86400", "local days = sec / 3600"),
+    "past_limit": ("    if sec >= D.limit then\n", "    if false then\n"),
+    "no_upvalues": ("            up[name] = v\n", ""),
+    "limit_ignored": ('limit = tonumber(read("af_spawn_duration_limit")) or DESPAWN_LIMIT', "limit = DESPAWN_LIMIT"),
+    "keep_ignored": ('keep = type(keep) == "table" and keep or {}', "keep = {}"),
+    "no_old_fields": ("        local ok, v = pcall(function() return G[k] end)\n", "        local ok, v = true, nil\n"),
+    "no_walk": ("    if sim.iterate_objects then\n", "    if false then\n"),
+    "walk_by_id_skips": ("    for id = 1, MAX_ID do\n", "    for id = 1, 105 do\n"),
     "due_any": ("            if yes then\n", "            if true then\n"),
     "due_sorted": ("    table.sort(c.due)\n", ""),
     "no_wait": ("AFTER_LOAD_MS = 45000", "AFTER_LOAD_MS = 0"),
@@ -77,8 +84,20 @@ GV_LEVEL = { [10] = 1, [20] = 2 }
 BROKEN = false
 function alife()
     if BROKEN then error("alife broke") end
-    return { object = function(_, id) return OBJ[id] end, level_name = function(_, lid) return LEVELS[lid] end }
+    local sim = { object = function(_, id) CALLS = CALLS + 1 return OBJ[id] end,
+                  level_name = function(_, lid) return LEVELS[lid] end }
+    -- Modded Exes' walk over the alife's objects; a true result would stop it
+    if WALK then
+        sim.iterate_objects = function(_, fn)
+            for _, o in pairs(OBJ) do
+                if fn(o) == true then return end
+            end
+        end
+    end
+    return sim
 end
+CALLS = 0
+WALK = true
 function game_graph()
     return { vertex = function(_, gv) return { level_id = function() return GV_LEVEL[gv] end } end }
 end
@@ -103,7 +122,8 @@ obj(100, CLS.arty, "af_medusa", 10)
 obj(101, CLS.arty, "af_medusa", 10)
 obj(102, CLS.arty, "af_ear", 10)
 obj(103, CLS.arty, 'af_"odd"', 10)
--- free on Garbage, seen 2 and 4 days ago, the second with parent_id nil
+-- free on Garbage, seen 1.5 and 4 days ago (the despawner's limit here is 5), the second with
+-- parent_id nil
 obj(110, CLS.arty, "af_soul", 20)
 obj(111, CLS.arty, "af_ear", 20, nil)
 OBJ[111].parent_id = nil
@@ -119,11 +139,24 @@ obj(131, CLS.item, "wpn_pm", 10)
 
 drx_da_main = { updated_anomaly_levels = { l01_escape = { artefacts = { [100] = "af_medusa" } }, l02_garbage = {} } }
 bind_anomaly_zone = { parent_zones_by_artefact_id = { [101] = {} } }
-grok_artefact_despawner = {
-    artefacts_spawned_time = { [100] = { sec = NOW_SEC - 6 * 86400 }, [101] = { sec = NOW_SEC - 43200 },
-                               [110] = { sec = NOW_SEC - 2 * 86400 }, [111] = { sec = NOW_SEC - 4 * 86400 } },
-    t2c = function(t) return ctime(t.sec) end,
-}
+-- the despawner as GAMMA 0.9.5.1 has it: its state file-local, upvalues of delete_artefacts (a
+-- limit of 5 days here, not the Almanac's fallback 3)
+do
+    local af_spawn_duration_limit = 5 * 86400
+    local ah_af_sections = { af_soul = true }
+    local artefacts_spawned_time = { [100] = { sec = NOW_SEC - 6 * 86400 }, [101] = { sec = NOW_SEC - 43200 },
+                                     [110] = { sec = NOW_SEC - 1.5 * 86400 }, [111] = { sec = NOW_SEC - 4 * 86400 } }
+    grok_artefact_despawner = {
+        t2c = function(t) return ctime(t.sec) end,
+        delete_artefacts = function(a)
+            if artefacts_spawned_time[a] and af_spawn_duration_limit > 0 and not ah_af_sections[a] then end
+        end,
+    }
+    NEW_DESPAWNER = grok_artefact_despawner
+    -- an older copy: the same state in module fields
+    OLD_DESPAWNER = { t2c = grok_artefact_despawner.t2c, af_spawn_duration_limit = 2 * 86400,
+                      artefacts_spawned_time = { [110] = { sec = NOW_SEC - 1.5 * 86400 } } }
+end
 M_DATA = { artefact_respawn_levels = { zaton = true, l02_garbage = true, jupiter = false } }
 alife_storage_manager = { get_state = function() return M_DATA end }
 
@@ -175,6 +208,7 @@ def main():
 
         # a load: nothing until 45 s have passed, then one census, once
         cb.actor_on_first_update()
+        g.CALLS = 0
         tick(44000)
         eq("before the wait", len(lines()), 0)
         tick(1000)
@@ -183,6 +217,7 @@ def main():
         tick(60000)
         eq("only once", len(lines()), 1)
         c = lines()[0]
+        eq("the alife's walk, not 65k lookups", g.CALLS < 50, True)
         eq("cause", c["cause"], "load")
         eq("level", c["level"], "l01_escape")
         eq("date", c["date"], "2012-05-14 08:30")
@@ -192,10 +227,10 @@ def main():
         eq("Cordon free", esc["free"], 4)
         eq("Cordon sections", esc["sections"], {"af_medusa": 2, "af_ear": 1, 'af_"odd"': 1})
         eq("Cordon sources", esc["by"], {"dao": 1, "field": 1, "other": 2})
-        eq("Cordon ages", esc["ages"], {"5 days or more": 1, "under 1 day": 1, "unseen": 2})
+        eq("Cordon ages", esc["ages"], {"past the limit": 1, "under 1 day": 1, "unseen": 2})
         eq("Cordon owned", esc["owned"], {"actor": 1, "stalker": 1})
         eq("Garbage free", gar["free"], 2)
-        eq("Garbage ages", gar["ages"], {"1-3 days": 1, "3-5 days": 1})
+        eq("Garbage ages", gar["ages"], {"1-2 days": 1, "2 days or more": 1})
         eq("Garbage owned", gar["owned"], {"box": 1, "monster": 1, "other": 1})
         eq("kinds", c["kinds"], {"i_arty": 7, "i_arty_junk": 4})
         eq("due", c["due"], ["l02_garbage", "zaton"])
@@ -206,6 +241,29 @@ def main():
         summ = [x for x in g.LOG.values() if x.startswith("[almanac-census]")]
         eq("summary", summ, ["[almanac-census] 2012-05-14 08:30 (load) on l01_escape: 4 free here, "
                              "2 free elsewhere, 5 owned, 2 levels due, %s ms" % c["ms"]])
+
+        # without the walk, id by id: the same census
+        walked = lua.eval("to_json")(lua.eval("take")("load")["levels"])
+        g.WALK = False
+        c2 = lua.eval("take")("load")
+        eq("id by id: the same levels", lua.eval("to_json")(c2["levels"]), walked)
+        eq("id by id: Garbage ages", dict(c2["levels"]["l02_garbage"]["ages"]), {"1-2 days": 1, "2 days or more": 1})
+        g.WALK = True
+        # the despawner's state, read: its limit, its kept sections; an older copy's fields
+        D = lua.eval("despawner")()
+        eq("despawner: limit", D["limit"], 5 * 86400)
+        eq("despawner: kept", D["keep"]["af_soul"], True)
+        eq("despawner: times", D["times"][111]["sec"], g.NOW_SEC - 4 * 86400)
+        g.grok_artefact_despawner = g.OLD_DESPAWNER
+        D = lua.eval("despawner")()
+        eq("an older despawner: limit", D["limit"], 2 * 86400)
+        eq("an older despawner: age", lua.eval("age_of")(110, lua.eval("game.get_game_time()")), "1-2 days")
+        g.grok_artefact_despawner = lua.eval("{ t2c = NEW_DESPAWNER.t2c }")
+        eq("a despawner with nothing to read: the fallback limit", lua.eval("despawner")()["limit"], 259200)
+        g.grok_artefact_despawner = None
+        eq("no despawner", lua.eval("despawner")(), None)
+        eq("no despawner: unseen", lua.eval("age_of")(110, lua.eval("game.get_game_time()")), "unseen")
+        g.grok_artefact_despawner = g.NEW_DESPAWNER
 
         # an interaction that isn't the anomalies' starts nothing; an emission's end waits 30 s
         cb.actor_on_interaction("trade", None, "emission_end")

@@ -4,8 +4,10 @@ The world: a pack holding an artifact, a lead box with another inside and a gun;
 taken from the ground, a trader, a dead stalker, a living one, a stash, the Melter's window and a
 talk. Checked: the quiet scan at the first update (and a take before it), one find per artifact,
 a container counting as what it holds, how each find came and its words, the PDA message and MCM's
-switch for it, the date, the counts, a save and a load into a fresh copy of the script, and a load
-of a broken record.
+switch for it, one message for finds made together, other words for one heard of first, the
+artifacts stored in boxes at a save's first load with the Almanac (no message when one is taken
+later; not noted on a later load; kept in the save; dropped once no box holds one), the date, the
+counts, a save and a load into a fresh copy of the script, and a load of a broken record.
 
     python test_found.py            the real script
     python test_found.py MUTANT     a broken copy (see MUTANTS); the run must fail
@@ -24,8 +26,8 @@ MUTANTS = {
     "container": ('    if kind == "i_arty_cont" then\n', "    if false then\n"),
     "once": ("    if not a or found[a] then\n", "    if not a then\n"),
     "quiet_scan": ("mark(obj:section(), true, carried)", "mark(obj:section(), false, carried)"),
-    "before_scan": ("mark(obj:section(), not scanned, scanned and take_source or carried)",
-                    "mark(obj:section(), false, take_source)"),
+    "before_scan": ("    if not scanned then\n        mark(sec, true, carried)\n",
+                    "    if not scanned then\n        mark(sec, false, take_source())\n"),
     "trade": ('            if gui.mode == "trade" then\n', "            if false then\n"),
     "living": ("            elseif IsStalker(partner) and living(gui, partner) then\n", "            elseif false then\n"),
     "craft": ("    if ws and ws:IsShown() then\n", "    if false then\n"),
@@ -39,10 +41,37 @@ MUTANTS = {
                     's = ok and type(s) == "string" and s or nil'),
     "vertex_check": ("    if gg and gg:valid_vertex_id(place.gv) then\n", "    if gg then\n"),
     "schema": ("m_data.almanac = { v = SCHEMA, found = plain_all(found)", "m_data.almanac = { found = plain_all(found)"),
-    "survey_saved": ("                       survey = ok and survey or nil }", "                       survey = nil }"),
+    "survey_saved": ("survey = ok and survey or nil, stored = ids, seen = counts }", "survey = nil, stored = ids, seen = counts }"),
     "survey_restored": ("        pcall(almanac_survey.restore, type(d) == \"table\" and d.survey or nil)\n", ""),
     "who": ('s = string.format(s, (how.who and how.who ~= "") and how.who or T("st_almanac_by_someone"))',
             's = string.format(s, T("st_almanac_by_someone"))'),
+    "no_batch": ("    queue.due = queue.due or time_global() + BATCH_MS\n", "    queue.due = time_global()\n"),
+    "held_words": ('announce(learned[a] and "held" or "new", a)', 'announce("new", a)'),
+    "learn_batched": ('    learned[a] = at\n    if not quiet then\n        announce("new", a)',
+                      '    learned[a] = at\n    if not quiet then\n        announce("held", a)'),
+    "stored_quiet": ("        mark(sec, true, how)\n        return\n", "        mark(sec, false, how)\n        return\n"),
+    "stored_kept": ("        stored[id] = nil\n        local how", "        local how"),
+    "stored_first_only": ("pcall(first and note_stored or prune_stored)", "pcall(note_stored)"),
+    "stored_saved": ("stored = ids, seen = counts }", "seen = counts }"),
+    "stored_boxes_only": ("        if artifact_of(se:section_name()) and in_box(sim, se) then\n",
+                          "        if artifact_of(se:section_name()) then\n"),
+    "prune": ("        if not in_box(sim, sim:object(id)) then\n", "        if false then\n"),
+    "no_key_first": ("    first = d == nil\n", "    first = true\n"),
+    "seen_ground_only": ('    if how.kind == "ground" then\n', "    if true then\n"),
+    "given": ('kind = own and "given" or "ground"', 'kind = "ground"'),
+    "given_pack_only": ("made and se.parent_id == 0 and se:section_name()", "made and se:section_name()"),
+    "given_reused_id": ("    owned[se.id] = made and se.parent_id == 0 and se:section_name() or nil\n",
+                        "    owned[se.id] = made and se.parent_id == 0 and se:section_name() or owned[se.id]\n"),
+    "given_released": ("made and se.parent_id == 0 and", "se.parent_id == 0 and"),
+    "given_same_section": ("    local own = owned[id] == sec\n", "    local own = owned[id]\n"),
+    "record_kept": ("        return record(se, made, ...)\n", ""),
+    "record_guarded": ("            pcall(note_made, se, made)\n", "            note_made(se, made)\n"),
+    "retaken": ("    owned[id] = sec\n", ""),
+    "stored_no_window": ('            how.kind = "stash"      -- out of its box with no window open\n', ""),
+    "seen_first_find": ('    if at and at.lvl and at.how and at.how.kind == "ground" then\n', "    if false then\n"),
+    "seen_order": ("            return n[x] > n[y]\n", "            return n[x] < n[y]\n"),
+    "seen_saved": ("stored = ids, seen = counts }", "stored = ids }"),
+    "seen_plain": ("                    seen[sec][lvl] = tonumber(k)\n", "                    seen[sec][lvl] = k\n"),
 }
 
 WORLD = r"""
@@ -52,7 +81,7 @@ function printf(fmt, ...)
     fmt = string.gsub(tostring(fmt), "%%s", function() i = i + 1 return tostring(p[i]) end)
     LOG[#LOG + 1] = fmt
 end
-STR = { st_almanac_new_entry = "New: %s", st_almanac_in = "in %s", l01_escape = "Cordon",
+STR = { st_almanac_new_entry = "New: %s", st_almanac_now_held = "Held: %s", st_almanac_in = "in %s", l01_escape = "Cordon",
         st_almanac_got_ground = "picked up", st_almanac_got_trade = "bought from %s",
         st_almanac_got_body = "taken from %s", st_almanac_got_gift = "given by %s",
         st_almanac_got_stash = "from a stash", st_almanac_got_craft = "made", st_almanac_got_carried = "carried",
@@ -62,7 +91,8 @@ game = {
     translate_string = function(id) return STR[id] or id end,
     get_game_time = function() return { get = function() return 2012, 5, 14, 8, 30, 0, 0 end } end,
 }
-level = { name = function() return "l01_escape" end }
+LEVEL = "l01_escape"
+level = { name = function() return LEVEL end }
 KIND = { af_k = "i_arty", af_l = "i_arty", af_m = "i_arty",
          af_a = "i_arty", af_b = "i_arty_junk", af_c = "i_arty", af_d = "i_arty", af_e = "i_arty",
          af_f = "i_arty", af_g = "i_arty", af_h = "i_arty", af_i = "i_arty", af_j = "i_arty",
@@ -81,7 +111,19 @@ function game_graph()
                  return { level_id = function() return 1 end }
              end }
 end
-function alife() return { level_name = function(_, id) return "l01_escape" end } end
+-- the alife's objects: a box, what it holds, what lies free
+OBJS = {}
+function alife() return { level_name = function(_, id) return "l01_escape" end,
+                          object = function(_, id) return OBJS[id] end } end
+function IsInvbox(o) return o.box == true end
+function sobj(id, sec, parent, box)
+    OBJS[id] = { id = id, parent_id = parent or 65535, box = box, section_name = function() return sec end }
+end
+almanac_census = { each_object = function(fn) for _, o in pairs(OBJS) do fn(o) end end }
+RECORDED = {}
+function alife_record(se, made) RECORDED[#RECORDED + 1] = made end
+NOW = 0
+function time_global() return NOW end
 dynamic_news_helper = { GetPointDescription = function(t) return "in Cordon, near the village, " end }
 function obj_at(gv, extra)
     local o = extra or {}
@@ -98,7 +140,11 @@ db = { actor = obj_at(5, {
     end,
     is_talking = function() return TALK end,
 }) }
-function item(sec) return { section = function() return sec end } end
+NEXT_ID = 1000
+function item(sec, id)
+    if not id then NEXT_ID = NEXT_ID + 1 id = NEXT_ID end
+    return { section = function() return sec end, id = function() return id end }
+end
 function IsStalker(o) return o.stalker == true end
 SPEAKER = { character_name = function() return "Barman" end, game_vertex_id = function() return 7 end,
             position = function() return { x = 0, y = 0, z = 0 } end }
@@ -148,7 +194,8 @@ def main():
         F = load(src)
         F.on_game_start()
         cb = g.CALLBACKS
-        eq("callbacks", sorted(cb.keys()), ["actor_on_first_update", "actor_on_item_take", "load_state", "save_state"])
+        eq("callbacks", sorted(cb.keys()), ["actor_on_first_update", "actor_on_item_take", "actor_on_update",
+                                            "load_state", "save_state"])
 
         def kind(sec):
             at = F.found_at(sec)
@@ -156,6 +203,10 @@ def main():
 
         def news():
             return list(g.NEWS.values())
+
+        def wait(ms=2000):
+            g.NOW = g.NOW + ms
+            cb.actor_on_update(0)
 
         cb.load_state(lua.table_from({}))
         # a take before the first update (the engine's own, at load) counts as carried, quietly
@@ -168,32 +219,42 @@ def main():
         # from the ground: a find and a message; the same again: nothing
         cb.actor_on_item_take(g.item("af_c"))
         eq("ground", kind("af_c"), "ground")
+        wait(1000)
+        eq("no message before the batch's time", news(), [])
+        wait(600)
         eq("message", news(), ["Almanac|New: Cee"])
         cb.actor_on_item_take(g.item("af_c"))
         cb.actor_on_item_take(g.item("af_a"))
+        wait()
         eq("once each", (len(news()), kind("af_a")), (1, "carried"))
         # bought, from a body, given by a living stalker, from a stash
         g.GUI = g.window("trade", g.npc("Sakharov", True))
         cb.actor_on_item_take(g.item("af_d"))
+        wait()
         eq("trade", (kind("af_d"), F.found_at("af_d").how.who), ("trade", "Sakharov"))
         eq("trade words", F.describe(F.found_at("af_d")), "bought from Sakharov in Cordon, near the village")
         g.GUI = g.window("loot", g.npc("Vasya", False))
         cb.actor_on_item_take(g.item("af_f"))
+        wait()
         eq("body", (kind("af_f"), F.describe(F.found_at("af_f"))), ("body", "taken from Vasya in Cordon, near the village"))
         g.GUI = g.window("loot", g.npc("Petya", True))
         cb.actor_on_item_take(g.item("af_g"))
+        wait()
         eq("living", kind("af_g"), "gift")
         g.GUI = g.window("loot", g.obj_at(9, {}), lua.table_from({"npc_is_box": True}))
         cb.actor_on_item_take(g.item("af_h"))
+        wait()
         eq("stash", kind("af_h"), "stash")
         g.GUI = None
         g.WS.IsShown = lua.eval("function() return true end")
         cb.actor_on_item_take(g.item("af_i"))
+        wait()
         eq("craft", kind("af_i"), "craft")
         g.WS.IsShown = lua.eval("function() return false end")
         g.TALK = True
         g.MCM["almanac/news"] = False
         cb.actor_on_item_take(g.item("af_j"))
+        wait()
         eq("talk", (kind("af_j"), F.found_at("af_j").how.who), ("gift", "Barman"))
         # six messages before the switch (ground, trade, body, gift, stash, craft), none after it
         eq("silenced", (len(news()), any("(silenced)" in x for x in g.LOG.values())), (6, True))
@@ -202,16 +263,80 @@ def main():
         # heard of: once, never for what's found, quietly when asked, in words like a find
         place = lua.table_from({"gv": 5, "x": 1, "y": 2, "z": 3})
         eq("learn", F.learn("af_k", lua.table_from({"kind": "news", "who": "Vasya", "place": place})), "af_k")
+        wait()
         eq("learn message", news()[-1], "Almanac|New: af_k")
         eq("learn words", F.describe(F.learned_at("af_k")), "radio, Vasya found one in Cordon, near the village")
         eq("learn once", F.learn("af_k", lua.table_from({"kind": "task", "who": "X"})), None)
         eq("learn what's found", (F.learn("af_a", lua.table_from({"kind": "task"})), F.is_learned("af_a")), (None, False))
         before = len(news())
         eq("learn quietly", (F.learn("af_l", lua.table_from({"kind": "task", "who": "Sid"}), True), len(news()) - before), ("af_l", 0))
+        wait()
+        eq("learn quietly: nothing later either", len(news()) - before, 0)
         eq("learned isn't found", (F.is_learned("af_l"), F.is_found("af_l")), (True, False))
+        # taken together: one message; one heard of first, in its own words after it
+        before = len(news())
+        g.NAMES.af_m, g.NAMES.af_n = "Em", "En"
+        g.KIND.af_n = "i_arty"
+        cb.actor_on_item_take(g.item("af_m"))
+        wait(500)
+        cb.actor_on_item_take(g.item("af_k"))
+        wait(500)
+        cb.actor_on_item_take(g.item("af_n"))
+        wait()
+        eq("taken together", news()[before:], ["Almanac|New: Em, En", "Almanac|Held: af_k"])
+        eq("heard of, then found", (F.is_found("af_k"), F.is_learned("af_k")), (True, True))
+        # heard of on a looted PDA, three at once: one message
+        before = len(news())
+        for sec in ("af_p1", "af_p2", "af_p3"):
+            g.KIND[sec] = "i_arty"
+            F.learn(sec, lua.table_from({"kind": "pda", "who": "Vasya"}))
+        wait()
+        eq("heard of together", news()[before:], ["Almanac|New: af_p1, af_p2, af_p3"])
+        # where it was picked up: each pickup off the ground counts its level (a first find from the
+        # ground too), most first (two in Cordon so far); what's bought counts nowhere
+        eq("seen: a first find from the ground", list(F.seen_on("af_c").values()), ["l01_escape"])
+        g.LEVEL = "l02_garbage"
+        for _ in range(3):
+            cb.actor_on_item_take(g.item("af_c"))
+        g.LEVEL = "l01_escape"
+        eq("seen: most first", list(F.seen_on("af_c").values()), ["l02_garbage", "l01_escape"])
+        g.GUI = g.window("trade", g.npc("Sakharov", True))
+        cb.actor_on_item_take(g.item("af_d"))
+        g.GUI = None
+        eq("seen: not what's bought", list(F.seen_on("af_d").values()), [])
+        wait()
+        # made in the player's pack (a task's reward): received, no level counted; made on the ground
+        # with the same id later, a pickup; dropped and taken back, no second pickup
+        g.KIND.af_r, g.KIND.af_s = "i_arty", "i_arty"
+        def record(id, sec, parent, made=True):
+            g.sobj(id, sec, parent)
+            g.alife_record(g.OBJS[id], made)
+            g.OBJS[id] = None
+        record(500, "af_r", 0)
+        cb.actor_on_item_take(g.item("af_r", 500))
+        eq("a reward: received", (kind("af_r"), list(F.seen_on("af_r").values())), ("given", []))
+        record(500, "af_s", 65535)
+        cb.actor_on_item_take(g.item("af_s", 500))
+        eq("made on the ground: picked up", (kind("af_s"), list(F.seen_on("af_s").values())), ("ground", ["l01_escape"]))
+        g.LEVEL = "l05_bar"
+        cb.actor_on_item_take(g.item("af_s", 500))
+        eq("dropped and taken back: no level", list(F.seen_on("af_s").values()), ["l01_escape"])
+        # its id given up, then a field's (made by the engine, unrecorded): a pickup; so is one whose
+        # id was another section's
+        record(500, "af_s", 0, False)
+        cb.actor_on_item_take(g.item("af_s", 500))
+        g.LEVEL = "l02_garbage"
+        cb.actor_on_item_take(g.item("af_r", 500))
+        eq("an id used again: a pickup", (list(F.seen_on("af_s").values()), list(F.seen_on("af_r").values())),
+           (["l01_escape", "l05_bar"], ["l02_garbage"]))
+        # the game's own count goes on, whatever it's handed
+        lua.execute("alife_record(nil, true) alife_record({}, true) alife_record(5, false)")
+        eq("the game's count", list(g.RECORDED.values()), [True, True, False, True, True, False])
+        g.LEVEL = "l01_escape"
+        wait()
         g.MCM["almanac/news"] = False
         eq("date", F.date_of(F.found_at("af_c")), "14.05.2012")
-        eq("count", (F.count_found(), F.count_found(lua.table_from(["af_a", "af_x"]))), (10, 1))
+        eq("count", (F.count_found(), F.count_found(lua.table_from(["af_a", "af_x"]))), (15, 1))
         # a place whose vertex isn't on this mod list: the level alone; a find with no how: the level
         eq("no vertex", F.place_text(lua.table_from({"gv": 500, "x": 0, "y": 0, "z": 0}), "l01_escape"), "in Cordon")
         eq("no how", F.describe(lua.table_from({"lvl": "l01_escape"})), "Cordon")
@@ -223,26 +348,100 @@ def main():
         eq("schema", m.almanac.v, 1)
         eq("the survey saved beside the finds", m.almanac.survey.asked, 1)
         saved = m.almanac.found
-        eq("saved", sorted(saved.keys()), ["af_a", "af_b", "af_c", "af_d", "af_e", "af_f", "af_g", "af_h", "af_i", "af_j"])
+        eq("saved", sorted(saved.keys()), ["af_a", "af_b", "af_c", "af_d", "af_e", "af_f", "af_g", "af_h", "af_i", "af_j",
+                                           "af_k", "af_m", "af_n", "af_r", "af_s"])
         F2 = load(src)
         F2.on_game_start()
         g.CALLBACKS.load_state(m)
         eq("the survey restored", g.SURVEY_IN.asked, 1)
         g.almanac_survey = None
         eq("loaded", (F2.count_found(), F2.describe(F2.found_at("af_d")), F2.found_at("af_d").how.place.x),
-           (10, "bought from Sakharov in Cordon, near the village", 1.2))
+           (15, "bought from Sakharov in Cordon, near the village", 1.2))
+        eq("seen loaded", list(F2.seen_on("af_c").values()), ["l02_garbage", "l01_escape"])
         eq("learned loaded", (F2.is_learned("af_k"), F2.is_learned("af_l"), F2.describe(F2.learned_at("af_l"))),
            (True, True, "Sid asked in Cordon"))
         # a broken record: a string where a find should be, a number for a section
-        bad = lua.eval("function() return { almanac = { v = 1, found = { af_a = 'x', [3] = {}, af_c = { y = 2012 } } } } end")()
+        bad = lua.eval("function() return { almanac = { v = 1, found = { af_a = 'x', [3] = {}, af_c = { y = 2012 } }, "
+                       "seen = { af_a = 'x', [3] = {}, af_c = { l01_escape = '3', l02_garbage = 2, l03 = 'nope', [4] = 1 } } } } end")()
         F3 = load(src)
         F3.on_game_start()
         g.CALLBACKS.load_state(bad)
         eq("broken record", (F3.is_found("af_a"), F3.is_found("af_c"), F3.count_found()), (False, True, 1))
+        eq("broken seen", list(F3.seen_on("af_c").values()), ["l01_escape", "l02_garbage"])
+        # a save from before the count: its first find from the ground counts
+        F8 = load(src)
+        F8.on_game_start()
+        g.CALLBACKS.load_state(lua.eval("function() return { almanac = { v = 1, found = { af_c = { y = 2012, lvl = 'l05', "
+                                        "how = { kind = 'ground' } }, af_d = { y = 2012, lvl = 'l05', how = { kind = 'trade' } } } } } end")())
+        eq("an older save's ground find", (list(F8.seen_on("af_c").values()), list(F8.seen_on("af_d").values())), (["l05"], []))
         F4 = load(src)
         F4.on_game_start()
         g.CALLBACKS.load_state(lua.table_from({"almanac": "garbage"}))
         eq("broken key", F4.count_found(), 0)
+
+        # a save's first load with the Almanac: what lies in boxes is noted, and taking it later is
+        # quiet; what lies free, or in a box only later, is news
+        g.MCM["almanac/news"] = None
+        g.INV = lua.table_from([])
+        g.sobj(50, "box", None, True)
+        g.sobj(51, "stalker", None, False)
+        g.sobj(60, "af_s1", 50)             # in the box
+        g.sobj(61, "af_s2", None)           # free
+        g.sobj(62, "af_s3_lead_box", 50)    # a container in the box
+        g.sobj(63, "wpn_pm", 50)            # not an artifact
+        g.sobj(64, "af_s4", 51)             # a stalker's
+        g.sobj(65, "af_s5", 50)             # in the box, left there
+        for sec in ("af_s1", "af_s2", "af_s3", "af_s4", "af_s5", "af_s6", "af_s7"):
+            g.KIND[sec] = "i_arty"
+        g.KIND["af_s3_lead_box"] = "i_arty_cont"
+        F5 = load(src)
+        F5.on_game_start()
+        cb = g.CALLBACKS
+        cb.load_state(lua.table_from({}))
+        cb.actor_on_first_update()
+        g.GUI = g.window("loot", g.obj_at(9, {}), lua.table_from({"npc_is_box": True}))
+        before = len(news())
+        for i, sec in ((60, "af_s1"), (62, "af_s3_lead_box")):
+            cb.actor_on_item_take(g.item(sec, i))
+        wait()
+        eq("stored: quiet", news()[before:], [])
+        eq("stored: found, from a stash", (F5.is_found("af_s1"), F5.is_found("af_s3"), F5.found_at("af_s1").how.kind),
+           (True, True, "stash"))
+        cb.actor_on_item_take(g.item("af_s2", 61))
+        cb.actor_on_item_take(g.item("af_s4", 64))
+        wait()
+        eq("free and a stalker's: news", news()[before:], ["Almanac|New: af_s2, af_s4"])
+        m = lua.table_from({})
+        cb.save_state(m)
+        eq("stored: saved", [m.almanac.stored[i] for i in range(1, len(m.almanac.stored) + 1)], [65])
+        # a later load: the saved ids, nothing new noted; one put in a box since is news
+        g.sobj(66, "af_s6", 50)
+        F6 = load(src)
+        F6.on_game_start()
+        cb = g.CALLBACKS
+        cb.load_state(m)
+        cb.actor_on_first_update()
+        before = len(news())
+        cb.actor_on_item_take(g.item("af_s5", 65))
+        cb.actor_on_item_take(g.item("af_s6", 66))
+        wait()
+        eq("a later load: the saved one quiet, a new one news", news()[before:], ["Almanac|New: af_s6"])
+        # one no box holds any more is dropped at the next load
+        m = lua.table_from({"almanac": lua.table_from({"v": 1, "stored": lua.table_from([67, 68])})})
+        g.sobj(67, "af_s7", None)           # out of its box, on the ground now
+        g.sobj(68, "af_s7", 50)             # still stored
+        F7 = load(src)
+        F7.on_game_start()
+        cb = g.CALLBACKS
+        cb.load_state(m)
+        cb.actor_on_first_update()
+        m2 = lua.table_from({})
+        cb.save_state(m2)
+        eq("stored: dropped once out of a box", [m2.almanac.stored[i] for i in range(1, len(m2.almanac.stored) + 1)], [68])
+        # taken out of its box with no window open (a loot-all key): still from a stash
+        g.GUI = None
+        cb.actor_on_item_take(g.item("af_s7", 68))
+        eq("stored: no window", (F7.found_at("af_s7").how.kind, list(F7.seen_on("af_s7").values())), ("stash", []))
     except Exception as e:
         fails.append("the run crashed: %s" % str(e).splitlines()[0])
     for f in fails:

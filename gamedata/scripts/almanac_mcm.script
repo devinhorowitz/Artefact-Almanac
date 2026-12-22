@@ -10,6 +10,8 @@ function on_mcm_load()
             { id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_menu_almanac",
               size = { 512, 50 }, spacing = 20 },
             { id = "jailbreak", type = "check", val = 1, def = false },
+            -- an entry shows only what the player has learned (almanac_page.fewer)
+            { id = "spoilers", type = "check", val = 1, def = false },
             { id = "news", type = "check", val = 1, def = true },
             -- the survey (almanac_survey): the network when Seasons of the Zone doesn't pick it, the
             -- standing each kind of word takes, the questions a game day, and the wait for word

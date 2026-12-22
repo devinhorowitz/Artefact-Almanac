@@ -66,6 +66,9 @@
 	<string id="st_almanac_got_ground">
 		<text>picked up</text>
 	</string>
+	<string id="st_almanac_got_given">
+		<text>received</text>
+	</string>
 	<string id="st_almanac_got_craft">
 		<text>made at the Artefact Melter</text>
 	</string>
@@ -509,5 +512,44 @@
 	</string>
 	<string id="ui_mcm_almanac_survey_wait_max_desc">
 		<text>Word comes at a random time between the shortest and the longest wait, and waits for an emission or psi storm to pass.</text>
+	</string>
+	<string id="st_almanac_now_held">
+		<text>First one in hand: %s</text>
+	</string>
+	<string id="st_almanac_spoilers_on">
+		<text>Fewer spoilers (MCM)</text>
+	</string>
+	<string id="ui_mcm_almanac_spoilers">
+		<text>Fewer spoilers</text>
+	</string>
+	<string id="ui_mcm_almanac_spoilers_desc">
+		<text>An entry shows only what you have learned, entries opened before included. Heard of only: its name and how you heard of it. Once you have held one: what your inventory shows of it, whether your detector senses it, the levels where you picked one up, and the recipes in the books you have read. Show everything overrides it.</text>
+	</string>
+	<string id="st_almanac_spoil_heard">
+		<text>Heard of only. Hold one to learn more.</text>
+	</string>
+	<string id="st_almanac_spoil_senses">
+		<text>The %s in your slot senses it.</text>
+	</string>
+	<string id="st_almanac_spoil_not_senses">
+		<text>The %s in your slot doesn't sense it.</text>
+	</string>
+	<string id="st_almanac_spoil_seen">
+		<text>You have picked one up in: %s</text>
+	</string>
+	<string id="st_almanac_spoil_where_none">
+		<text>You haven't picked one up off the ground yet. The levels where you do show here.</text>
+	</string>
+	<string id="st_almanac_spoil_where_more">
+		<text>The rest you learn as you find them.</text>
+	</string>
+	<string id="st_almanac_spoil_in_book">
+		<text>In %s, which you haven't read yet.</text>
+	</string>
+	<string id="st_almanac_spoil_into_unread">
+		<text>%s more in books you haven't read yet.</text>
+	</string>
+	<string id="st_almanac_spoil_totals_unread">
+		<text>What it takes in all shows once you have read every book on the way.</text>
 	</string>
 </string_table>

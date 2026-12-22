@@ -20,7 +20,7 @@ answer is read from the world as it is when the word is sent.
 Saved by almanac_found under m_data.almanac.survey, plain values (state and restore).
 --]]
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 -- the networks, in the order "the best of the three" breaks a tie: who speaks, and his portrait
 NETWORKS = { "ecolog", "csky", "isg" }
@@ -403,42 +403,42 @@ local function display_copies()
     return out
 end
 
--- whether the despawner will have released a free artifact before the word lapses
-local function despawned_soon(id, sec, now)
-    local G = grok_artefact_despawner
-    if not G or (type(G.ah_af_sections) == "table" and G.ah_af_sections[sec]) then
+-- whether the despawner (almanac_census.despawner) will have released a free artifact before the
+-- word lapses
+local function despawned_soon(D, id, sec, now)
+    if not D or D.keep[sec] then
         return false
     end
-    local t = type(G.artefacts_spawned_time) == "table" and G.artefacts_spawned_time[id]
+    local t = D.times[id]
     if type(t) ~= "table" then
         return false    -- unseen: its clock starts when the player gets there
     end
     local at = days(t.Y, t.M, t.D) * 86400 + (t.h or 0) * 3600 + (t.m or 0) * 60 + (t.s or 0)
-    return now - at + DESPAWN_MARGIN >= (tonumber(G.af_spawn_duration_limit) or 432000)
+    return now - at + DESPAWN_MARGIN >= D.limit
 end
 
 -- the levels where one lies free now, held by no one and to be found there: not a display case's copy,
 -- not one Dynamic Anomalies clears when the player gets there, not one the despawner releases
 -- before the word lapses. { [level] = count }
 function free_ones(sec)
-    local sim = alife()
     local now = game_sec()
     local copies = display_copies()
     local dao = type(drx_da_main) == "table" and type(drx_da_main.updated_anomaly_levels) == "table"
         and drx_da_main.updated_anomaly_levels or {}
+    local D = almanac_census.despawner()
     local out = {}
-    for id = 1, 65534 do
-        local se = sim:object(id)
-        if se and se:section_name() == sec and IsArtefact(se) and (se.parent_id == nil or se.parent_id >= 65535)
+    almanac_census.each_object(function(se)
+        local id = se.id
+        if se:section_name() == sec and IsArtefact(se) and (se.parent_id == nil or se.parent_id >= 65535)
                 and not copies[id] then
             local lvl = almanac_census.level_of(se)
             local d = dao[lvl]
             local cleared = type(d) == "table" and type(d.artefacts) == "table" and d.artefacts[id] ~= nil and dao_due(lvl)
-            if not cleared and not despawned_soon(id, sec, now) then
+            if not cleared and not despawned_soon(D, id, sec, now) then
                 out[lvl] = (out[lvl] or 0) + 1
             end
         end
-    end
+    end)
     return out
 end
 

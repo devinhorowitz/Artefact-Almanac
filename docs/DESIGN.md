@@ -303,8 +303,8 @@ coarse tier, 700 for the exact one there), and only artifacts on the detector th
 - A level, never a spot.
 - A delay before word comes, and a window that ends at the next emission or psi storm.
 - One notice a day per network.
-- Others can get there first: stalkers pick artifacts up, and the despawner clears them after 5
-  game days.
+- Others can get there first: stalkers pick artifacts up, and the despawner clears them after its
+  limit (3 game days since G.A.M.M.A. 0.9.5).
 - At low standing, "there could be one" can be a miss.
 
 That is the cost players ask for, paid in standing, time and uncertainty rather than rubles.
@@ -313,6 +313,47 @@ That is the cost players ask for, paid in standing, time and uncertainty rather 
 scanners. A PDA message in the network leader's voice (Sakharov, Lebedev or Major Hernandez), sent
 the way Seasons sends its forecasts, with MCM's quiet switch. A Leads list with each notice's
 expiry. Nothing on the HUD.
+
+## 1.2: fewer spoilers
+
+**Asked for** on Discord (Slip Kangourou, 2026-11-19, FatBiscuits agreeing): show less once an entry
+opens, and only the bare minimum for an artifact heard of from other stalkers until the player holds
+one; and make it retroactive.
+
+**As built** (`almanac_page.fewer`, MCM `almanac/spoilers`, off by default; the jailbreak wins):
+- **Retroactive by design:** nothing is stored per entry; the page works out what to show each time
+  from what the save already records (finds, heard-of records, the Guide's articles, books read).
+- **Heard of only** (`e.bare`): the name, the heard-of line, the survey, and the player's own tasks
+  asking for one now. No icon, card, tier, weight or description; a dim "Hold one to learn more".
+- **Held** (found, carried, or its Guide article open): the header, icon, card and description, as
+  the inventory would show them. Detectors: one line on the detector in the slot, as using it would
+  show. Where: the levels where the player picked one up off the ground (`m_data.almanac.seen`,
+  counted per level on every ground take; an older save's ground find counts once), and a dim
+  "the rest you learn as you find them"; with none yet, a dim line says so. Made: a read (or built-in) book's recipe in full, an unread
+  book's only by name and where it comes from. Into: what read books make of it, and how many more
+  the unread ones hold. Wanted: only tasks asking now. Totals, what's missing and the tree: only once
+  every book on the trees' way is read; until then, the unread books and their sources.
+- Not hidden: the tier tabs. An unknown artifact already sits in its tier's tab as "Unknown".
+
+**Messages** (`almanac_found`): finds within 1.5 s share one PDA message ("New in the Almanac: a,
+b"); a heard-of artifact found gets its own "First one in hand". On a save's first load with the
+Almanac, artifacts already in boxes are remembered by id (saved) and marked found quietly when taken
+out; the ids are pruned on later loads.
+
+**Rewards:** an artifact made in the player's pack (parent id 0: a task's `reward_item`) is found as
+"received", and one the player has already had (by id and section, this session) isn't a pickup when
+taken back. Neither counts its level. After a load, one lying where the player dropped it counts
+once more. What's made is seen by wrapping `alife_record`, the base game's own count, which every
+item a script makes or releases passes; `server_entity_on_register` never fires for these artifacts
+(check 17: their class isn't the scripted `se_artefact`).
+
+**The despawner since 0.9.5** keeps `artefacts_spawned_time`, `ah_af_sections` and its limit
+(259200 s) file-local. `almanac_census.despawner()` reads them as `delete_artefacts`' upvalues
+(`debug.getupvalue`, afresh each time since `load_state` swaps the tables), then falls back to the
+older module fields, then to no despawner.
+
+**Whole-world sweeps** use `alife():iterate_objects` (in these exes' Lua exports), falling back to
+the id loop.
 
 ## Opening it, look and text
 
@@ -328,7 +369,8 @@ expiry. Nothing on the HUD.
 
 ## Saves
 
-- Its own `m_data` key only: what's known, found, wanted, and the survey's leads, with a schema
+- Its own `m_data` key only: what's known, found, wanted, the survey's leads, the levels where
+  each was picked up, and the ids of artifacts stored before the Almanac came, with a schema
   version.
 - The catalog is rebuilt from the configs on each load, never saved.
 - Never writes another mod's state. Removing it leaves a save that loads as if it were never
@@ -352,7 +394,7 @@ expiry. Nothing on the HUD.
 - **`pda_16.xml` has one owner** (Seasons and INTERFECTOR both ship one); the tab goes through
   DXML.
 - **The catalog is built once per load**, not on every PDA open (Arsenal's rebuild made 440-500 KB
-  of garbage each time). An id sweep runs on demand or once a game hour.
+  of garbage each time). A sweep of the world's objects runs on demand or once a game hour.
 
 ## Partners
 

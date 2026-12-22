@@ -143,7 +143,10 @@ function AlmanacPage:Fill()
     almanac_page.set_have(have, almanac_trees.with_stashes(have))
     local k, n, found = almanac_page.counts()
     self.known_count:SetText(string.format(game.translate_string("st_almanac_known_count"), k, n, found))
-    self.jailbreak_lbl:Show(almanac_page.jailbreak())
+    -- the footer's note: everything shown, or fewer spoilers
+    local note = almanac_page.jailbreak() and "st_almanac_jailbreak_on" or almanac_page.fewer() and "st_almanac_spoilers_on"
+    self.jailbreak_lbl:SetText(note and game.translate_string(note) or "")
+    self.jailbreak_lbl:Show(note and true or false)
     -- Back to Mod App Creator's launcher, in the PDA while the page has its tile
     self.btn_back:Show(not self.flat and almanac_tab.back_to_launcher())
     self.groups = almanac_page.groups()
@@ -473,7 +476,8 @@ function AlmanacPage:ShowEntry(sec)
     local xml = self.xml
     local entry = xml:InitStatic("entry", nil)
     local y = 0
-    if e.known then
+    -- a bare entry (heard of only, with fewer spoilers) has no picture and no card
+    if e.known and not e.bare then
         xml:InitStatic("entry_icon_bg", entry)
         put_icon(xml, entry, xml:InitStatic("entry_icon_frame", entry), sec)
         y = 104
@@ -522,7 +526,7 @@ function AlmanacPage:ShowEntry(sec)
     if e.weight then
         line("entry_line", e.weight, "dim")
     end
-    if e.known then
+    if e.known and not e.bare then
         y = y + GAP
         y = card(xml, entry, sec, y)
         if e.description and e.description ~= "" then

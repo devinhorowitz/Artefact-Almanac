@@ -360,7 +360,7 @@ def trade_stock(vfs, targets):
 MENTION_KINDS = [
     ("death drops", r"^configs\\items\\settings\\death_"),
     ("stash", r"treasure|stash"),
-    ("task", r"^configs\\misc\\task\\|^configs\\items\\settings\\fetch_list\.ltx$"),
+    ("task", r"^configs\\misc\\task\\|^configs\\items\\settings\\(mod_)?fetch_list(_[^\\]*)?\.ltx$"),
     ("loadout", r"loadout|new_game"),
     ("craft", r"craft|recipe|parts\.ltx$|disassembly"),
     ("story logic", r"^configs\\scripts\\"),

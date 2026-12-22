@@ -14,8 +14,8 @@ sibling to [Seasons of the Zone](https://github.com/devinhorowitz/seasonsofthezo
 
 ## Status
 
-1.1.0 is the latest release: the almanac, the crafting trees, and the survey. The plan is in
-[docs/DESIGN.md](docs/DESIGN.md).
+1.2.0 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
+spoilers. The plan is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How it plays
 
@@ -54,13 +54,20 @@ tab), or a key (MCM) that opens it flat and sharp.
 ![The Almanac in the 3D PDA](media/in-the-pda.jpg)
 
 **Finds.** The first time an artifact comes into your hands, the Almanac remembers when, how (picked
-up, looted, bought, given, made at the Melter) and where, and tells you on the PDA.
+up, looted, bought, given, received for a task, made at the Melter) and where, and tells you on the
+PDA.
 
 **Hearing of one.** You don't have to hold an artifact to learn of it: when the radio reports that a
 stalker found one, one of your tasks asks you for one, a dead stalker's PDA you pick up has notes on
 it, or an Ecologist tells you of it (ask them; once a day each), it stops being unknown, and its
 entry says who and where. Artifacts you haven't come to know stay unknown; MCM's "Show everything"
 opens them all.
+
+**Fewer spoilers** (MCM, off by default): an entry shows only what you have learned, entries opened
+before included. Heard of only: its name, how you heard of it, and the survey. Once you have held
+one: what your inventory shows of it, whether the detector in your slot senses it, the levels where
+you picked one up, and the recipes in the books you have read. The crafting tree and what it takes
+in all open once you have read every book on the way.
 
 ![Asking an Ecologist](media/ecologist.jpg)
 

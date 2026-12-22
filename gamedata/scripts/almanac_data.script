@@ -12,7 +12,7 @@ two to the same answers.
     almanac_data.catalog()        the catalog (built on the first call after a load)
 --]]
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 local KINDS = { i_arty = true, i_arty_junk = true }
 local CONTAINER_SUFFIXES = { "_lead_box", "_af_iam", "_af_aac", "_af_aam" }
@@ -223,23 +223,20 @@ function field_files()
     local out, seen = {}, {}
     local sim = alife()
     local gg = game_graph()
-    for id = 1, 65534 do
-        local se = sim:object(id)
-        if se then
-            local ok, ini = pcall(se.spawn_ini, se)
-            local cfg = ok and ini and ini:section_exist("anomal_zone") and ini:r_string_ex("anomal_zone", "cfg")
-            if cfg and cfg ~= "" then
-                local path = norm(cfg)
-                local lok, lvl = pcall(function() return sim:level_name(gg:vertex(se.m_game_vertex_id):level_id()) end)
-                lvl = lok and lvl or "?"
-                local key = lvl .. "|" .. path
-                if not seen[key] then
-                    seen[key] = true
-                    out[#out + 1] = { path = path, level = lvl, folder = path:match("^scripts\\([^\\]+)\\") }
-                end
+    almanac_census.each_object(function(se)
+        local ok, ini = pcall(se.spawn_ini, se)
+        local cfg = ok and ini and ini:section_exist("anomal_zone") and ini:r_string_ex("anomal_zone", "cfg")
+        if cfg and cfg ~= "" then
+            local path = norm(cfg)
+            local lok, lvl = pcall(function() return sim:level_name(gg:vertex(se.m_game_vertex_id):level_id()) end)
+            lvl = lok and lvl or "?"
+            local key = lvl .. "|" .. path
+            if not seen[key] then
+                seen[key] = true
+                out[#out + 1] = { path = path, level = lvl, folder = path:match("^scripts\\([^\\]+)\\") }
             end
         end
-    end
+    end)
     table.sort(out, function(a, b) return a.path < b.path or (a.path == b.path and a.level < b.level) end)
     return out
 end

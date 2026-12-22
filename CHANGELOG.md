@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 — 2026-12-22
+
+- **Fewer spoilers** (MCM, off by default): an entry shows only what you have learned. Heard of
+  only: its name, how you heard of it, the survey, and a task asking for one now; no picture, card,
+  tier or description. Once you have held one (or read its Guide article): what the inventory shows
+  of it, whether the detector in your slot senses it, the levels where you picked one up, the
+  recipes in the books you have read (an unread book named, with where it comes from), and what it
+  takes in all only once every book on the way is read. Worked out each time an entry opens, so it
+  covers entries unlocked before. Show everything still shows everything.
+- **Where you picked one up:** every artifact taken off the ground counts its level, saved with the
+  finds; a save's earlier ground finds count too. One you dropped and took back doesn't count again.
+- **A task's reward says "received",** not "picked up", when it goes straight into your pack.
+- **Messages:** finds that come within a moment of each other share one message. An artifact you
+  had heard of gets "First one in hand" when you find one, not "New" again.
+- **Stashes on a first load:** artifacts already in your boxes when a save first loads with the
+  Almanac are no news; taking one out marks it found quietly.
+- **G.A.M.M.A. 0.9.5's despawner** keeps its timers to itself, so the survey couldn't tell which
+  artifacts it would release. The Almanac now reads them where the despawner keeps them, and its own
+  limit (3 days) in place of 5.
+- Whole-world sweeps walk the server's object list instead of trying every id.
+
 ## 1.1.0 — 2026-11-07
 
 - **The survey:** on an artifact's entry, ask a scientific network where one could be. Word comes

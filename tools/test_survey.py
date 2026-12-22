@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 from lua_jit import L  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "..", "gamedata", "scripts", "almanac_survey.script")
+CENSUS = os.path.join(HERE, "..", "gamedata", "scripts", "almanac_census.script")
 
 #: name -> (text in the script, its broken replacement); each must make this test fail
 MUTANTS = {
@@ -53,8 +54,7 @@ MUTANTS = {
     "copies": ("                and not copies[id] then", "                then"),
     "dao_cleared": ("d.artefacts[id] ~= nil and dao_due(lvl)", "false"),
     "despawn_margin": ("return now - at + DESPAWN_MARGIN >= ", "return now - at >= "),
-    "hunter_kept": ("if not G or (type(G.ah_af_sections) == \"table\" and G.ah_af_sections[sec]) then",
-                    "if not G then"),
+    "hunter_kept": ("    if not D or D.keep[sec] then\n", "    if not D then\n"),
     "most": ("if n > most or (n == most and where and lvl < where) then", "if n > 0 then"),
     "not_here": ("if lvl and lvl ~= here and not seen[lvl] then", "if lvl and not seen[lvl] then"),
     "field_due": ("    if due[lvl] == true then\n        local p = 0.25", "    if true then\n        local p = 0.25"),
@@ -168,8 +168,16 @@ end
 function alife() return { object = function(self, id) return OBJS[id] end } end
 function IsArtefact(se) return se.art end
 weapon_showcase = { weapon_displays = { case1 = { [1] = 14 } } }
-grok_artefact_despawner = { af_spawn_duration_limit = 432000, ah_af_sections = { af_ah_x = true },
-                            artefacts_spawned_time = {} }
+-- the despawner as GAMMA 0.9.5.1 has it: its state file-local, upvalues of delete_artefacts
+do
+    local af_spawn_duration_limit = 259200
+    local ah_af_sections = { af_ah_x = true }
+    local artefacts_spawned_time = {}
+    grok_artefact_despawner = { delete_artefacts = function(a)
+        if artefacts_spawned_time[a] and af_spawn_duration_limit > 0 and not ah_af_sections[a] then end
+    end }
+    SPAWNED = artefacts_spawned_time
+end
 NOW = 0
 function time_global() return NOW end
 CALLBACKS = {}
@@ -206,6 +214,10 @@ def main():
         load = lua.eval("function(src) local e = setmetatable({}, { __index = _G }) "
                         "local f = assert(loadstring(src, 'almanac_survey')) setfenv(f, e) f() return e end")
         M = load(src)
+        # the census's despawner reader and object walk, the real ones
+        cen = load(open(CENSUS, encoding="utf-8").read())
+        g.almanac_census.despawner = cen.despawner
+        g.almanac_census.each_object = cen.each_object
         M.on_game_start()
         cb = g.CALLBACKS
 
@@ -324,9 +336,10 @@ def main():
         g.obj(21, "af_y", "lA")                         # another kind
         g.obj(18, "af_x", "lA", None, False)            # not an artifact
         g.obj(19, "af_ah_x", "lG")                      # an Artefact Hunter's, 10 days old
-        g.obj(20, "af_x", "lH")                         # 3.5 days
-        sp = g.grok_artefact_despawner.artefacts_spawned_time
-        sp[11], sp[12], sp[19], sp[20] = ago(1), ago(4.5), ago(10), ago(3.5)
+        g.obj(20, "af_x", "lH")                         # 1.5 days
+        g.obj(22, "af_x", "lI")                         # 2.5 days: within a day of the 3-day limit
+        sp = g.SPAWNED
+        sp[11], sp[12], sp[19], sp[20], sp[22] = ago(1), ago(4.5), ago(10), ago(1.5), ago(2.5)
         eq("free ones", tbl(M.free_ones("af_x")), {"lA": 2, "lB": 1, "lH": 1})
         eq("an Artefact Hunter's kept", tbl(M.free_ones("af_ah_x")), {"lG": 1})
 
