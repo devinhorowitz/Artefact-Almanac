@@ -7,7 +7,8 @@ on Dynamic Anomalies' lists and its random pick; z, tier 4, made by nothing at a
 artifact with no tier. Checked: what the player knows (carried, the Guide, the jailbreak), which
 artifacts are listed, the groups and their counts, the rows' order, an unknown entry that tells
 nothing about the artifact, and a known entry's lines: kind, detectors, where, recipes and books,
-what it goes into, the totals and what's missing.
+what it goes into, the totals and what's missing. With a stand-in for Artefact Identification
+(afid_core.is_hidden): a type still to be identified, held or heard of, tells nothing of the one held.
 
     python test_page.py            the real script
     python test_page.py MUTANT     a broken copy (see MUTANTS); the run must fail
@@ -44,7 +45,7 @@ MUTANTS = {
     "into_depth": ('u.depth == 1 and name or f("st_almanac_into_later", name)', "name"),
     "need_missing": ('for _, l in ipairs(count_lines(C, nd.missing, "warn")) do', 'for _, l in ipairs({}) do'),
     "sort_quotes": ("""return string.lower((name:gsub('^[%s"\\'\\171\\187]+', "")))""", "return string.lower(name)"),
-    "found_known": ("function in_hand(sec, have)\n    if found(sec) then\n", "function in_hand(sec, have)\n    if false then\n"),
+    "found_known": ("        return false\n    end\n    if found(sec) then\n", "        return false\n    end\n    if false then\n"),
     "learned_known": ("    if learned(sec) then\n        return true\n    end\n    return in_hand", "    if false then\n        return true\n    end\n    return in_hand"),
     "heard_line": ("    elseif heard then\n", "    elseif false then\n"),
     "found_count": ("        if found(sec) then\n            n = n + 1\n", "        if true then\n            n = n + 1\n"),
@@ -90,11 +91,13 @@ MUTANTS = {
                      'local head = false and f("st_almanac_totals_items", tt.crafts, n_arts, m, o) or'),
     "tree_sum_items": ('out.sum = o > 0 and f("st_almanac_tree_sum_items"', 'out.sum = false and f("st_almanac_tree_sum_items"'),
     # "Fewer spoilers"
-    "fewer_off": ("    return ok and v == true and not jailbreak()\n", "    return false\n"),
-    "fewer_jailbreak": ("    return ok and v == true and not jailbreak()\n", "    return ok and v == true\n"),
+    "fewer_off": ('get("almanac/spoilers") end)\n    return ok and v == true and not jailbreak()\n',
+                  'get("almanac/spoilers") end)\n    return false\n'),
+    "fewer_jailbreak": ('get("almanac/spoilers") end)\n    return ok and v == true and not jailbreak()\n',
+                        'get("almanac/spoilers") end)\n    return ok and v == true\n'),
     "heard_bare": ("    if not in_hand(a.sec, have) then\n        e.bare = true\n", "    if false then\n        e.bare = true\n"),
-    "held_carried": ("function in_hand(sec, have)\n    if found(sec) then\n        return true\n    end\n    if have and (have[sec] or 0) > 0 then\n",
-                     "function in_hand(sec, have)\n    if found(sec) then\n        return true\n    end\n    if false then\n"),
+    "held_carried": ("    if found(sec) then\n        return true\n    end\n    if have and (have[sec] or 0) > 0 then\n",
+                     "    if found(sec) then\n        return true\n    end\n    if false then\n"),
     "unread_recipe_parts": ("        if r and not almanac_trees.book_known(r.book) then\n", "        if false then\n"),
     "tree_link_whole": ("            if whole then\n", "            if true then\n"),
     "into_hidden_count": ("                hidden = hidden + 1\n", ""),
@@ -105,8 +108,25 @@ MUTANTS = {
     "slot_senses": ('listed and { f("st_almanac_spoil_senses", name), "body" } or { f("st_almanac_spoil_not_senses", name), "dim" }',
                     'listed and { f("st_almanac_spoil_not_senses", name), "dim" } or { f("st_almanac_spoil_senses", name), "body" }'),
     "unread_totals": ("    if #unread == 0 then\n        put(totals_block(C, a, eager))\n", "    if true then\n        put(totals_block(C, a, eager))\n"),
-    "tree_fewer": ("    if a and fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0) then\n",
-                   "    if false then\n"),
+    "tree_fewer": ("    if a and (hidden(sec) or fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0)) then\n",
+                   "    if a and hidden(sec) then\n"),
+    # Artefact Identification
+    "hidden_off": ("    return ok and v == true and not jailbreak()\nend\n\nfunction found(sec)", "    return false\nend\n\nfunction found(sec)"),
+    "hidden_jailbreak": ("    return ok and v == true and not jailbreak()\nend\n\nfunction found(sec)",
+                         "    return ok and v == true\nend\n\nfunction found(sec)"),
+    "hidden_failing": ("    local ok, v = pcall(m.is_hidden, sec)\n", "    local ok, v = true, m.is_hidden(sec)\n"),
+    "hidden_found": ("almanac_found.is_found(sec) == true and not hidden(sec)\n", "almanac_found.is_found(sec) == true\n"),
+    "hidden_in_hand": ("    if hidden(sec) then\n        return false\n    end\n    if found(sec) then\n", "    if found(sec) then\n"),
+    "hidden_supply": ("        return identified_only(_supply), _range\n", "        return _supply, _range\n"),
+    "hidden_supply_have": ("    return identified_only(carry(have)), nil\n", "    return carry(have), nil\n"),
+    "hidden_supply_all": ("        if not hidden(sec) then\n            out[sec] = n\n", "        if false then\n            out[sec] = n\n"),
+    "hidden_found_line": ("    local at = not hid and almanac_found", "    local at = almanac_found"),
+    "hidden_entry": ("    if fewer() or hid then\n", "    if fewer() then\n"),
+    "hidden_heard_words": ('t(hidden(a.sec) and "st_almanac_spoil_unidentified" or "st_almanac_spoil_heard")', 't("st_almanac_spoil_heard")'),
+    "hidden_unknown_words": ('t(hid and "st_almanac_unknown_unidentified" or "st_almanac_unknown_entry")', 't("st_almanac_unknown_entry")'),
+    "hidden_tree": ("    if a and (hidden(sec) or fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0)) then\n",
+                    "    if a and fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0) then\n"),
+    "hidden_picture": ("            n.hidden = hidden(n.sec)\n", ""),
 }
 
 WORLD = r"""
@@ -543,6 +563,68 @@ def main():
         eq("fewer off: everything again", "st_almanac_h_totals" in dict(entry("c", none)["blocks"]), True)
         g.HEARD["c"] = None
         g.almanac_survey = None
+
+        # Artefact Identification (a stand-in): b still to be identified. As the game leaves one picked
+        # up: carried, a find, its Guide article open; the page tells no more than before it was held
+        eq("without the mod: nothing hidden", (P.identification(), P.hidden("b")), (None, False))
+        lua.execute('HIDDEN = { b = true } afid_core = { is_hidden = function(sec) if sec == "boom" then error("no") end '
+                    'return HIDDEN[sec] == true end } '
+                    'STR.st_almanac_spoil_unidentified = "NOT IDENTIFIED" STR.st_almanac_unknown_unidentified = "NOT KNOWN"')
+        P = run_module(lua, src, "almanac_page")
+        eq("hidden", [P.hidden(s) for s in ("b", "c", "boom")], [True, False, False])
+
+        def whole(have):
+            return groups(have), [(x.sec, x.name, x.known) for x in lst(P.rows("all", have))], entry("b", have)
+
+        before = whole(none)
+        eq("hidden: unknown, in its own words", before[2]["blocks"], [(None, [("NOT KNOWN", "dim", None)])])
+        eq("not hidden: unknown, as ever", entry("c", none)["blocks"], [(None, [("Not met yet", "dim", None)])])
+        g.FOUND["b"] = lua.table_from({"date": "16.05.2012", "how": "picked up"})
+        g.ARTICLES["encyclopedia_artefacts_b"] = True
+        held_b = lua.table_from({"b": 1})
+        eq("hidden, held: known by nothing", (P.known("b", held_b), P.in_hand("b", held_b), P.found("b")), (False, False, False))
+        eq("hidden, held: the page as before", whole(held_b), before)
+        eq("hidden, held: the counts", (P.counts(held_b)[2], P.caption(lst(P.groups(held_b))[2])), (0, "st_almanac_group_t1: 0 of 1 known, 0 found"))
+        # it adds nothing to another's recipe, by a caller's have or by the page's own fill (the
+        # stashes in range); what isn't hidden still counts
+        def need_c(have):
+            return dict(entry("c", have)["blocks"])["st_almanac_h_need"]
+
+        g.HEARD["c"] = lua.table_from({"date": "15.05.2012", "how": "on the radio"})
+        with_b, without = lua.table_from({"b": 1, "part_p": 2}), lua.table_from({"part_p": 2})
+        eq("hidden: another's missing parts", need_c(with_b), need_c(without))
+        eq("hidden: other parts still count", need_c(without) == need_c(none), False)
+        P.set_have(with_b, lua.table_from({"b": 2, "part_p": 2}), 10)
+        got = need_c(None)
+        P.set_have(without, lua.table_from({"part_p": 2}), 10)
+        eq("hidden: the page's own fill", got, need_c(None))
+        eq("hidden: the stashes' other parts still count", ("Stashes 10", "dim", None) in got and got[0] != need_c(none)[0], True)
+        P.set_have(None, None, None)
+        # another's tree: its name there, no picture, nothing held of it
+        t1, t2 = tree("c", with_b), tree("c", without)
+        eq("hidden: another's tree", t1, t2)
+        nodes = {x.sec: x.hidden for r in lst(P.tree("c", with_b).rows) for x in lst(r.nodes)}
+        eq("hidden: its picture left out of the tree", nodes, {"c": False, "b": True, "a_junk": False})
+        # heard of too: the name and how, whatever "Fewer spoilers" says, and no word that one is held
+        g.HEARD["b"] = lua.table_from({"date": "15.05.2012", "how": "on the radio"})
+        for fewer in (None, True):
+            g.MCM["almanac/spoilers"] = fewer
+            e = P.entry("b", held_b)
+            eq("hidden, heard of: bare (%s)" % fewer, (e.name, e.bare, e.kind, e.weight, e.description, e.found[1]),
+               ("Bee", True, None, None, None, "Heard of 15.05.2012: on the radio"))
+            eq("hidden, heard of: its words (%s)" % fewer, entry("b", held_b)["blocks"], [(None, [("NOT IDENTIFIED", "dim", None)])])
+            eq("hidden, heard of: no tree (%s)" % fewer, P.tree("b", held_b), None)
+        g.MCM["almanac/spoilers"] = None
+        eq("not hidden, heard of: everything", len(entry("c", none)["blocks"]) > 1, True)
+        # the jailbreak shows it all the same; identified, its entry opens with its find
+        g.MCM["almanac/jailbreak"] = True
+        eq("hidden: not under the jailbreak", (P.hidden("b"), P.entry("b", held_b).bare), (False, None))
+        g.MCM["almanac/jailbreak"] = None
+        g.HIDDEN["b"] = None
+        e = P.entry("b", held_b)
+        eq("identified: its entry", (e.name, e.bare, e.description, e.found[1]), ("Bee", None, "b_descr", "Found 16.05.2012: picked up"))
+        eq("identified: counted", (P.found("b"), need_c(with_b) == need_c(without)), (True, False))
+        g.FOUND["b"], g.HEARD["b"], g.HEARD["c"], g.ARTICLES["encyclopedia_artefacts_b"] = None, None, None, None
     except Exception as ex:
         fails.append("the run crashed: %s" % str(ex).splitlines()[0])
     for f in fails:

@@ -1,6 +1,7 @@
 --[[
 Artefact Almanac: learning of an artifact without holding one. Each is kept by almanac_found.learn,
-once, with when, from whom and where, and only while the artifact isn't found.
+once, with when, from whom and where, and only while the artifact isn't found (or, with Artefact
+Identification, is found and still to be identified).
 
 - The radio: when a stalker picks an artifact up, the game may put "found an artifact" news on his
   faction's channel (dynamic_news_manager:FoundArtefact, from xr_gather_items). The news is queued
@@ -23,7 +24,7 @@ Both wrappers pass every argument through and give back every result, and stand 
 script they wrap is missing.
 --]]
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 CHECK_MS = 5000         -- how often the tasks are read
 MAX_PENDING = 64        -- queued radio messages remembered at most

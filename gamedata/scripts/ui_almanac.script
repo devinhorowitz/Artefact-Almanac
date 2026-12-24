@@ -603,7 +603,11 @@ function AlmanacPage:ShowTree(sec)
             local bx = x0 + (n.slot - 0.5) * slot + 3
             local tx = bx + TREE.icon_w + 4
             local tw = slot - 6 - TREE.icon_w - 4
-            faded(fit_icon(xml, rc, n.sec, bx, 0, TREE.icon_w, TREE.icon_h), n.role)
+            -- a type still to be identified has its name alone: with its picture it would tell which
+            -- unknown artifact in the pack it is
+            if not n.hidden then
+                faded(fit_icon(xml, rc, n.sec, bx, 0, TREE.icon_w, TREE.icon_h), n.role)
+            end
             local name = text("tree_name", rc, tx, 0, tw, n.name, n.role)
             if #self.links < MAX_LINKS then
                 local k = #self.links + 1

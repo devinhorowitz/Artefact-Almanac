@@ -14,6 +14,10 @@ whether the detector in the slot senses it, the levels where the player picked o
 the books they have read (an unread one is named, with where it comes from), and what it takes in
 all once every book on the way is read. The jailbreak still shows everything.
 
+With Artefact Identification, a type scientists haven't identified yet has no name in the inventory,
+so nothing here tells what an unknown one in the pack is (hidden): holding one opens no entry, counts
+nowhere and adds nothing to a recipe; one heard of keeps its name and how, whatever MCM says.
+
     almanac_page.groups()            the left column: { { id, name, known, total }, ... }
     almanac_page.rows(group)         the middle column: { { sec, name, known }, ... }
     almanac_page.entry(sec, have)    the right column: { name, sec, known, blocks = { { heading,
@@ -21,7 +25,7 @@ all once every book on the way is read. The jailbreak still shows everything.
     almanac_page.tree(sec, have)     the crafting tree view: its layers, rows and nodes in words
 --]]
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 
 -- the page's tabs, in order: every artifact, then junk, then each tier as the game shows it, then
 -- the rest. A group's tier is the configs' (see shown_tier): tier 1 holds the configs' tier 2
@@ -60,8 +64,28 @@ function fewer()
     return ok and v == true and not jailbreak()
 end
 
+-- Artefact Identification's script, or nil without the mod; looked up once per load
+local _identification
+function identification()
+    if _identification == nil then
+        local ok, m = pcall(function() return afid_core end)
+        _identification = ok and type(m) == "table" and type(m.is_hidden) == "function" and m or false
+    end
+    return _identification or nil
+end
+
+-- whether an artifact is of a type still to be identified (not with the jailbreak)
+function hidden(sec)
+    local m = identification()
+    if not m then
+        return false
+    end
+    local ok, v = pcall(m.is_hidden, sec)
+    return ok and v == true and not jailbreak()
+end
+
 function found(sec)
-    return almanac_found ~= nil and almanac_found.is_found(sec) == true
+    return almanac_found ~= nil and almanac_found.is_found(sec) == true and not hidden(sec)
 end
 
 -- heard of without holding one (almanac_learn: the radio, a task)
@@ -70,8 +94,11 @@ function learned(sec)
 end
 
 -- whether the player has had one in hand, or read of it in the Guide: a find, carrying one, or its
--- Guide article open (not just heard of)
+-- Guide article open (not just heard of). Never one still to be identified
 function in_hand(sec, have)
+    if hidden(sec) then
+        return false
+    end
     if found(sec) then
         return true
     end
@@ -139,13 +166,27 @@ local function carry(have)
     return have or _have or {}
 end
 
+-- what's held without the types still to be identified: counting one toward a recipe would tell it
+local function identified_only(have)
+    if not identification() then
+        return have
+    end
+    local out = {}
+    for sec, n in pairs(have) do
+        if not hidden(sec) then
+            out[sec] = n
+        end
+    end
+    return out
+end
+
 -- what the page crafts with, and the stash range: a caller's have alone; the page's own fill, its
 -- supply (the stashes in range too)
 local function supply_for(have)
     if have == nil and _supply then
-        return _supply, _range
+        return identified_only(_supply), _range
     end
-    return carry(have), nil
+    return identified_only(carry(have)), nil
 end
 
 -- what the player carries (what's known by it), and what he can craft with: with Craft From
@@ -727,7 +768,8 @@ local function unread_block(C, books)
 end
 
 -- the entry with "Fewer spoilers": heard of only, its name, how it was heard of and the survey; once
--- held, what the inventory shows and what the player has learned (see the top of this file)
+-- held, what the inventory shows and what the player has learned (see the top of this file). One
+-- heard of and still to be identified is the first kind, held or not
 local function entry_fewer(e, C, a, have, supply, range, eager)
     local function put(b)
         if b then
@@ -737,7 +779,7 @@ local function entry_fewer(e, C, a, have, supply, range, eager)
     if not in_hand(a.sec, have) then
         e.bare = true
         e.kind, e.weight, e.description = nil, nil, nil
-        put({ lines = { { t("st_almanac_spoil_heard"), "dim" } } })
+        put({ lines = { { t(hidden(a.sec) and "st_almanac_spoil_unidentified" or "st_almanac_spoil_heard"), "dim" } } })
         put(survey_block(a.sec))
         put(asking_block(a))
         return e
@@ -770,9 +812,10 @@ function entry(sec, have)
     if not a then
         return nil
     end
+    local hid = hidden(sec)
     if not known(sec, have) then
         return { sec = sec, known = false, name = t("st_almanac_unknown"),
-                 blocks = { { lines = { { t("st_almanac_unknown_entry"), "dim" } } } } }
+                 blocks = { { lines = { { t(hid and "st_almanac_unknown_unidentified" or "st_almanac_unknown_entry"), "dim" } } } } }
     end
     local eager = almanac_trees.eager_now()
     local e = { sec = sec, known = true, name = a.name, kind = kind_line(a),
@@ -780,7 +823,7 @@ function entry(sec, have)
                 description = t(ini_sys:r_string_ex(sec, "description") or ""), blocks = {} }
     -- when, how and where it was found; else when and how it was heard of; else that it hasn't
     -- been found
-    local at = almanac_found and almanac_found.found_at(sec)
+    local at = not hid and almanac_found and almanac_found.found_at(sec)
     local heard = not at and almanac_found and almanac_found.learned_at(sec)
     if at then
         e.found = { f("st_almanac_found_on", almanac_found.date_of(at), almanac_found.describe(at)), "good" }
@@ -789,7 +832,7 @@ function entry(sec, have)
     else
         e.found = { t("st_almanac_not_found"), "dim" }
     end
-    if fewer() then
+    if fewer() or hid then
         return entry_fewer(e, C, a, have, supply, range, eager)
     end
     local function put(b)
@@ -825,7 +868,8 @@ end
 
 -- the crafting tree's words, on almanac_trees.layers: { title, sum, leaves, rows = { { label,
 -- label_role, sub, unread, nodes }, ... } }; each node gets its name, role ("link", or "dim" under a
--- carried one), status ({ text, role } or nil) and lines, a part each ({ name, count, role }). Uses
+-- carried one), status ({ text, role } or nil), lines, a part each ({ name, count, role }), and
+-- hidden: still to be identified, so its picture isn't drawn beside its name. Uses
 -- what the page crafts with (the stashes in range too), as the entry's last block does. nil when
 -- nothing makes it
 function tree(sec, have)
@@ -833,7 +877,7 @@ function tree(sec, have)
     local C = almanac_data.catalog()
     local a = C.artifacts[sec]
     local eager = almanac_trees.eager_now()
-    if a and fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0) then
+    if a and (hidden(sec) or fewer() and (not in_hand(sec, carry(have)) or #unread_books(sec, eager, C) > 0)) then
         return nil
     end
     local L = a and almanac_trees.layers(sec, supply, eager, C)
@@ -848,6 +892,7 @@ function tree(sec, have)
             local dim = n.state == "under"
             n.name = C.artifacts[n.sec] and C.artifacts[n.sec].name or name_of(n.sec)
             n.role = dim and "dim" or "link"
+            n.hidden = hidden(n.sec)
             if n.state == "carried" then
                 n.status = { n.n == 1 and t("st_almanac_tree_carried") or f("st_almanac_tree_carried_n", n.n), "good" }
             elseif n.state == "under" then

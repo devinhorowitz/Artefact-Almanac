@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2 — 2026-12-23
+
+- **Artefact Identification:** with that mod, the Almanac no longer tells you what an unidentified
+  artifact is. Holding one sends no message, opens no entry and isn't counted in any tab or recipe
+  until a scientist identifies its type; then its message comes and its entry opens. If you had
+  heard of one, its entry keeps only its name and how you heard of it, and crafting trees show its
+  name without its picture. Show everything still shows everything.
+
 ## 1.2.1 — 2026-12-22
 
 - **No more hitch from the census:** the count of the Zone's artifacts after each load, emission and

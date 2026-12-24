@@ -388,6 +388,12 @@ the id loop.
   `k_art_level`, shown beside the tier; its recipes take items that are no mutant parts, counted
   apart; its optional "Artefact spawn modded" keeps fields in `bind_anomaly_zone.custom_fields`,
   read as more fields. Not read: its optional mutant-death spawns ("Anomalous Creation").
+- **Artefact Identification** (1.0.0 read 2026-12-23, not installed here) hides what an artifact is
+  until its type is identified. The Almanac asks its `afid_core.is_hidden(sec)`
+  (`almanac_page.hidden`): a hidden type is never held, found or counted, and adds nothing to a
+  recipe; one heard of has the bare entry whatever MCM says, and no picture in a tree. The find is
+  kept, and its message goes on the mod's `afid_on_identified` callback (not for "sync", a co-op
+  host's list at each load). The jailbreak overrides it.
 - **The workshop's `UIWorkshopCraft:UpdateItem` and `:Craft` are stubs other mods fill in**
   (Serious Workshop optimization's `ui_workshop.script`), so a hand-off to the workshop must wrap,
   never replace.
