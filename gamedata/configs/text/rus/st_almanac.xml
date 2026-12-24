@@ -522,6 +522,12 @@
 	<string id="st_almanac_spoil_heard">
 		<text>Пока только слухи. Найдите такой, чтобы узнать больше.</text>
 	</string>
+	<string id="st_almanac_spoil_unidentified">
+		<text>Пока только слухи. Остальное откроется, когда найденный вами образец изучат.</text>
+	</string>
+	<string id="st_almanac_unknown_unidentified">
+		<text>Этот артефакт вам пока неизвестен. Он откроется здесь, когда найденный вами образец изучат или вы услышите о нём: по радио, из задания, из КПК погибшего сталкера или от учёного.</text>
+	</string>
 	<string id="st_almanac_spoil_senses">
 		<text>Ваш детектор «%s» его видит.</text>
 	</string>

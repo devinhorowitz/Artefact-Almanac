@@ -19,6 +19,9 @@ On a save's first load with the Almanac, what the player had already stored is n
 artifacts lying in boxes then (a stash holds real items only once it has been opened) are noted,
 and taking one later is a find without a message.
 
+With Artefact Identification, a find of a type still to be identified (almanac_page.hidden) is kept
+without a message, and the page shows nothing of it; its message goes once scientists identify it.
+
 Saved with the game under its own key, m_data.almanac, plain values only, with a schema version,
 the survey's questions and leads beside the finds.
 The engine sends no actor_on_item_take for what the player already carries when a save loads, so the
@@ -108,6 +111,11 @@ local function announce(kind, a)
     queue.due = queue.due or time_global() + BATCH_MS
 end
 
+-- whether an artifact is of a type still to be identified
+local function hidden(a)
+    return almanac_page ~= nil and almanac_page.hidden(a)
+end
+
 -- count a section as found, with how (a table, or a function that makes it, run only for a new
 -- find); returns the artifact when it's a new find
 function mark(sec, quiet, how)
@@ -121,7 +129,7 @@ function mark(sec, quiet, how)
     end
     at.how = how
     found[a] = at
-    if not quiet then
+    if not quiet and not hidden(a) then
         announce(learned[a] and "held" or "new", a)
     end
     return a
@@ -131,11 +139,21 @@ function is_found(sec)
     return found[sec] ~= nil
 end
 
+-- a type identified (Artefact Identification's callback): the message its find waited for. "sync" is
+-- a co-op host's whole list, sent again at every load; with the jailbreak nothing waited
+local function on_identified(sec, how)
+    local a = how ~= "sync" and artifact_of(sec)
+    if a and found[a] and not almanac_page.jailbreak() then
+        announce(learned[a] and "held" or "new", a)
+    end
+end
+
 -- learn of an artifact without holding one (almanac_learn: the radio, a task): kept like a find,
--- once, and only while it isn't found; returns the artifact when it's new
+-- once, and only while it isn't found (or is, and still to be identified); returns the artifact when
+-- it's new
 function learn(sec, how, quiet)
     local a = artifact_of(sec)
-    if not a or found[a] or learned[a] then
+    if not a or learned[a] or (found[a] and not hidden(a)) then
         return nil
     end
     local at = stamp()
@@ -507,4 +525,8 @@ function on_game_start()
     watch_made()
     RegisterScriptCallback("save_state", save_state)
     RegisterScriptCallback("load_state", load_state)
+    -- only with the mod: the game logs an error for a callback no script has declared
+    if almanac_page and almanac_page.identification() then
+        RegisterScriptCallback("afid_on_identified", on_identified)
+    end
 end

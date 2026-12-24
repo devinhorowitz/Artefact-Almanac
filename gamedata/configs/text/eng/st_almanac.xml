@@ -528,6 +528,12 @@
 	<string id="st_almanac_spoil_heard">
 		<text>Heard of only. Hold one to learn more.</text>
 	</string>
+	<string id="st_almanac_spoil_unidentified">
+		<text>Heard of only. The rest opens once one you have held is identified.</text>
+	</string>
+	<string id="st_almanac_unknown_unidentified">
+		<text>You don't know this one yet. It opens here once one you have held is identified, or you hear of one: on the radio, from a task, a dead stalker's PDA or an Ecologist.</text>
+	</string>
 	<string id="st_almanac_spoil_senses">
 		<text>The %s in your slot senses it.</text>
 	</string>

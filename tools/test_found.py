@@ -7,7 +7,8 @@ a container counting as what it holds, how each find came and its words, the PDA
 switch for it, one message for finds made together, other words for one heard of first, the
 artifacts stored in boxes at a save's first load with the Almanac (no message when one is taken
 later; not noted on a later load; kept in the save; dropped once no box holds one), the date, the
-counts, a save and a load into a fresh copy of the script, and a load of a broken record.
+counts, a save and a load into a fresh copy of the script, and a load of a broken record. With a
+stand-in for Artefact Identification: no message for a type still to be identified until it is.
 
     python test_found.py            the real script
     python test_found.py MUTANT     a broken copy (see MUTANTS); the run must fail
@@ -33,8 +34,16 @@ MUTANTS = {
     "craft": ("    if ws and ws:IsShown() then\n", "    if false then\n"),
     "news_off": ("    return not (ok and v == false)\n", "    return true\n"),
     "load_plain": ("                out[sec] = plain(at)\n", "                out[sec] = at\n"),
-    "learn_found": ("    if not a or found[a] or learned[a] then\n", "    if not a or learned[a] then\n"),
-    "learn_once": ("    if not a or found[a] or learned[a] then\n", "    if not a or found[a] then\n"),
+    "learn_found": ("    if not a or learned[a] or (found[a] and not hidden(a)) then\n", "    if not a or learned[a] then\n"),
+    "learn_once": ("    if not a or learned[a] or (found[a] and not hidden(a)) then\n", "    if not a or (found[a] and not hidden(a)) then\n"),
+    "learn_hidden": ("    if not a or learned[a] or (found[a] and not hidden(a)) then\n", "    if not a or learned[a] or found[a] then\n"),
+    "hidden_message": ("    if not quiet and not hidden(a) then\n", "    if not quiet then\n"),
+    "identified_message": ("    if a and found[a] and not almanac_page.jailbreak() then\n", "    if false then\n"),
+    "identified_sync": ('how ~= "sync" and artifact_of(sec)', "artifact_of(sec)"),
+    "identified_found": ("    if a and found[a] and not almanac_page.jailbreak() then\n", "    if a and not almanac_page.jailbreak() then\n"),
+    "identified_jailbreak": ("    if a and found[a] and not almanac_page.jailbreak() then\n", "    if a and found[a] then\n"),
+    "identified_words": ('jailbreak() then\n        announce(learned[a] and "held" or "new", a)', 'jailbreak() then\n        announce("new", a)'),
+    "identified_undeclared": ("    if almanac_page and almanac_page.identification() then\n", "    if true then\n"),
     "learn_saved": (", learned = plain_all(learned),", ","),
     "learn_quiet": ("    learned[a] = at\n    if not quiet then\n", "    learned[a] = at\n    if true then\n"),
     "strip_comma": ('s = ok and type(s) == "string" and s:gsub("[,%s]+$", "") or nil',
@@ -46,7 +55,7 @@ MUTANTS = {
     "who": ('s = string.format(s, (how.who and how.who ~= "") and how.who or T("st_almanac_by_someone"))',
             's = string.format(s, T("st_almanac_by_someone"))'),
     "no_batch": ("    queue.due = queue.due or time_global() + BATCH_MS\n", "    queue.due = time_global()\n"),
-    "held_words": ('announce(learned[a] and "held" or "new", a)', 'announce("new", a)'),
+    "held_words": ('not hidden(a) then\n        announce(learned[a] and "held" or "new", a)', 'not hidden(a) then\n        announce("new", a)'),
     "learn_batched": ('    learned[a] = at\n    if not quiet then\n        announce("new", a)',
                       '    learned[a] = at\n    if not quiet then\n        announce("held", a)'),
     "stored_quiet": ("        mark(sec, true, how)\n        return\n", "        mark(sec, false, how)\n        return\n"),
@@ -442,6 +451,60 @@ def main():
         g.GUI = None
         cb.actor_on_item_take(g.item("af_s7", 68))
         eq("stored: no window", (F7.found_at("af_s7").how.kind, list(F7.seen_on("af_s7").values())), ("stash", []))
+
+        # Artefact Identification (a stand-in for almanac_page.hidden): a type still to be identified is
+        # kept as a find without a message, and its message comes when it's identified; its callback is
+        # asked for only when the mod is there
+        eq("no mod, no callback asked for", "afid_on_identified" in list(g.CALLBACKS.keys()), False)
+        lua.execute("HIDDEN, JAIL = { af_u1 = true, af_u2 = true, af_u3 = true, af_u4 = true }, false almanac_page = { "
+                    "hidden = function(sec) return HIDDEN[sec] == true and not JAIL end, "
+                    "jailbreak = function() return JAIL end, identification = function() return {} end }")
+        for sec in ("af_u1", "af_u2", "af_u3", "af_u4", "af_v"):
+            g.KIND[sec] = "i_arty"
+        F9 = load(src)
+        F9.on_game_start()
+        cb = g.CALLBACKS
+        g.INV = lua.table_from([])
+        cb.load_state(lua.table_from({"almanac": lua.table_from({"v": 1})}))
+        cb.actor_on_first_update()
+
+        def identify(sec, how="quiet"):
+            g.HIDDEN[sec] = None
+            cb.afid_on_identified(sec, how)
+
+        before = len(news())
+        cb.actor_on_item_take(g.item("af_u1"))
+        cb.actor_on_item_take(g.item("af_u2"))
+        cb.actor_on_item_take(g.item("af_v"))
+        wait()
+        eq("hidden: no message, another's as ever", news()[before:], ["Almanac|New: af_v"])
+        eq("hidden: kept as a find", (F9.is_found("af_u1"), F9.found_at("af_u1").how.kind), (True, "ground"))
+        # named on the radio while the player holds one: heard of, as if he held none
+        before = len(news())
+        eq("hidden: heard of", F9.learn("af_u2", lua.table_from({"kind": "news", "who": "Vasya"})), "af_u2")
+        eq("not hidden: not heard of once found", F9.learn("af_v", lua.table_from({"kind": "news", "who": "Vasya"})), None)
+        eq("hidden: heard of once", F9.learn("af_u2", lua.table_from({"kind": "news", "who": "Petya"})), None)
+        wait()
+        eq("hidden: heard of, its message", news()[before:], ["Almanac|New: af_u2"])
+        # both identified in one talk, with one never held: one message each way
+        before = len(news())
+        identify("af_u1")
+        identify("af_u2", "local")
+        identify("af_u3")
+        wait()
+        eq("identified: the messages", news()[before:], ["Almanac|New: af_u1", "Almanac|Held: af_u2"])
+        # a co-op host's list at a load: nothing; under the jailbreak its message came with the find
+        before = len(news())
+        cb.afid_on_identified("af_u1", "sync")
+        wait()
+        eq("identified: a host's list is no news", news()[before:], [])
+        g.JAIL = True
+        cb.actor_on_item_take(g.item("af_u4"))
+        wait()
+        identify("af_u4")
+        wait()
+        eq("jailbreak: once, with the find", news()[before:], ["Almanac|New: af_u4"])
+        g.almanac_page = None
     except Exception as e:
         fails.append("the run crashed: %s" % str(e).splitlines()[0])
     for f in fails:

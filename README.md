@@ -14,7 +14,7 @@ sibling to [Seasons of the Zone](https://github.com/devinhorowitz/seasonsofthezo
 
 ## Status
 
-1.2.1 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
+1.2.2 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
 spoilers. The plan is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How it plays
@@ -93,7 +93,8 @@ without the mod, that key goes unread and the save loads as before.
 
 **Other artifact mods** show up on their own, since the Almanac reads the game's configs as they
 are. With Klondaik, each artifact also shows Klondaik's own level beside the tier, and its optional
-"Artefact spawn modded" fields count in where the Zone makes it.
+"Artefact spawn modded" fields count in where the Zone makes it. With Artefact Identification, an
+artifact you carry stays unknown in the Almanac until a scientist identifies its type.
 
 ## For modders
 

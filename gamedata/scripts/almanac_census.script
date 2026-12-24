@@ -15,7 +15,7 @@ The count is spread over frames, IDS_PER_FRAME object ids at a time (a second or
 one frame it was a hitch of 17 to 40 ms.
 --]]
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 FILE = "almanac_census.jsonl"
 
 AFTER_LOAD_MS = 45000       -- the wait after a load before its census
