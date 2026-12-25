@@ -9,9 +9,9 @@
 - textures/ui/almanac_marks.dds: the group tabs' marks, white outlined in black so the page can
   tint them, 64x64 each, left to right: all (the crystal in a ring), junk (a pitted stone:
   junk carries no tier mark), tiers 1 to 4 as the game shows them (N chevrons for tier N, as GRIP
-  marks an artifact's tier on its icon), other (a dashed ring); the last cell is left clear for the tabs' buttons, which
-  only take the clicks (a 3t button keeps its texture at its XML size, so the page draws the tabs'
-  panels itself). A second row holds the survey's leads (a mast sending its waves).
+  marks an artifact's tier on its icon), other (a dashed ring); the last cell is left clear for the
+  tabs' buttons, which only take the clicks (a 3t button keeps its texture at its XML size, so the
+  page draws the tabs' panels itself). A second row holds the survey's leads (a mast sending its waves).
 
     python make_art.py [PREVIEW.png]
 """

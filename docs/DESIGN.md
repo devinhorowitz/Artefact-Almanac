@@ -3,9 +3,9 @@
 The Artefact Almanac is a PDA guide to the Zone's artifacts for G.A.M.M.A. (Anomaly 1.5.3 with
 Modded Exes, LuaJIT 2.0.4): every artifact in the running game with its stat card, tier, the
 detectors that see it and where the Zone makes it; a crafting tree that says how much a higher
-tier takes; and, after 1.0, a survey tied to reputation that sends short-lived word that an
-artifact you want could be in a region, without making it easy. It's a sibling to Arsenal,
-Seasons of the Zone and Factions of the Zone.
+tier takes; and a survey tied to reputation that sends short-lived word that an artifact you want
+could be in a level, without making it easy. It's a sibling to Arsenal, Seasons of the Zone and
+Factions of the Zone.
 
 **Where it started.** The user, on the G.A.M.M.A. Discord on 2026-10-31: "Artefact almanac being
 like a digital guide to artifacts and a sort of crafting tree to explain how much you need to
@@ -13,9 +13,9 @@ craft higher tier artefact, along with some sort of "detector" or survery functi
 reputation, so you get a hint or some sort of short term notice that an artefact you want couple
 be in a particular region without making it easy."
 
-This is a plan, not a manual. What exists today is two read-only censuses, one of an install's
-configs (`tools/census.py`) and one of the running game's artifacts (`almanac_census.script`), and
-the start of the in-game catalog (`almanac_data.script`).
+The almanac and the crafting trees shipped in 1.0, the survey in 1.1 and "Fewer spoilers" in 1.2.
+This file keeps the decisions, what the census found, and how each part works. What isn't built is
+marked so, or listed under Partners, Later and Still open.
 
 ## Decisions (2026-11-01)
 
@@ -35,7 +35,7 @@ the start of the in-game catalog (`almanac_data.script`).
   belong to Arsenal ("if it can be 'equipped' then it counts to the arsenal"), mutant hides to the
   Zone Cookbook and Bestiary.
 - **Arsenal and the Almanac are separate apps** that link to each other's pages when both are
-  installed. No trader prices.
+  installed (not built yet). No trader prices.
 - **Words:** the name is "Artefact Almanac", as the game spells it ("Artefact Melter", "The Art
   of Artefacts Fusion"); prose says "artifact".
 
@@ -81,8 +81,7 @@ install on 2026-11-01. Facts marked *inference* weren't checked in game.
   - Three are story items: the Jupiter half artifact, the Monolith shard and Zaton's twisted
     artifact. `marker` only shares its name with map-marker code.
 
-  The census's source map lists each one's mentions; each needs a look before it leaves the
-  counts.
+  The census's source map lists each one's mentions.
 
 **The in-game census** (`almanac_census.script`), first run on 2026-11-01 on a save in Darkscape:
 - The whole alife held 41 artifacts. 3 lay free on the player's level, all from its fields; 23 lay
@@ -93,7 +92,8 @@ install on 2026-11-01. Facts marked *inference* weren't checked in game.
   binders, and Dynamic Anomalies tracked none at that point.
 - Every level but the current one was due its post-emission roll, underground ones included
   (their weathers are `w_indoor_*`, and the base code skips only `indoor`).
-- A full sweep of the alife's 65,534 ids took about 30 ms.
+- A full sweep of the alife's 65,534 ids took about 30 ms, all in one frame. Since 1.2.1 it's spread
+  over frames, 1,000 ids each.
 
 ## Prior art
 
@@ -125,28 +125,28 @@ source read) found:
 game's configs: every artifact with its containers, tier and detectors, the workshop's recipes, each
 level's fields with the chance a pick names each artifact, and Dynamic Anomalies' lists. Its fields
 come from the anomaly zones' own spawn settings (`[anomal_zone] cfg`), since the engine's config
-file list leaves out `configs\scripts`; that also counts only fields the Zone actually spawns. Run
-offline over this install's configs, it gives the census's answers to the last comparison (1,026
-of them). Built in game on 2026-11-01 (186-483 ms, once per load on first use) it matched the
-census on names, tiers, containers, detectors, recipes and every tree, and corrected it on fields:
-119 configs in use, not 120 (no zone uses Pole's `pol_smart_terrain_1_3`), and the four
-`pri_2c_*` configs sit on SoC Pripyat rather than CoP Pripyat. The in-game catalog is the
-Almanac's truth; the offline census reads fields by folder and can't see other scripts' edits at
-load.
+file list leaves out `configs\scripts`; that also counts only fields the Zone actually spawns.
+
+Two checks on 2026-11-01:
+- Offline, run over this install's configs, it gave the census's answer in all 1,026 comparisons.
+- In game, it took 186-483 ms to build. It matched the census on names, tiers, containers, detectors,
+  recipes and every tree, and corrected it on fields: 119 configs in use, not 120 (no zone uses
+  Pole's `pol_smart_terrain_1_3`), and the four `pri_2c_*` configs sit on SoC Pripyat rather than CoP
+  Pripyat.
+
+The in-game catalog is the Almanac's truth; the offline census reads fields by folder and can't see
+other scripts' edits at load.
 
 **The page** (0.1.0, checked in game 2026-11-01): the groups (all, junk, tiers 1-4, others) as tabs
 across the top, each a mark and how many of its artifacts are known; then the artifacts of the
-chosen one beside the entry. **Tiers are numbered as the game shows them,** one below the configs'
-`tier`: Perk-Based Artefacts lowers every tier of 2 or more by one, its text speaks of tier 1 to 3
-artifacts, and GRIP's icons put N white chevrons on tier N (config tier 2 to 5 shows as 1 to 4).
-Junk shows no tier. The tabs carry the same chevrons; all is the Almanac's crystal, junk (no
-chevron on its icons) a pitted stone. The census keeps the configs' numbers. A tab's caption says
-how many of its artifacts are known and found. The entry: the inventory's own stat card (GAMMA's
-caps included), the game's description, the detectors, where the Zone makes it, the recipe (its
-book, a part a line), what it goes into, who may ask for one, the totals from scratch, and what's
-still missing with what the player carries. Every line naming another artifact is a link to its
-entry. It opens three ways: Mod App Creator's tile by default when MAC is installed, its own tab
-(MCM, or always without MAC), or an MCM key that opens it flat.
+chosen one beside the entry. A tab's caption says how many of its artifacts are known and found.
+Every line naming another artifact is a link to its entry.
+
+**Tiers are numbered as the game shows them,** one below the configs' `tier`: Perk-Based Artefacts
+lowers every tier of 2 or more by one, its text speaks of tier 1 to 3 artifacts, and GRIP's icons put
+N white chevrons on tier N (config tier 2 to 5 shows as 1 to 4). Junk shows no tier. The tabs carry
+the same chevrons; all is the Almanac's crystal, junk (no chevron on its icons) a pitted stone. The
+census keeps the configs' numbers.
 
 **Where a book or the Melter comes from** (shown for an unread book, and for the Melter when the
 player has none): the traders whose stock holds one (a trade config's `supplies_N`), and the bodies
@@ -170,9 +170,7 @@ one enters the inventory, however it came (picked up, looted from a stash or a b
 made at the Melter, or already in the pack at a load); a container counts as the artifact it holds.
 Each find keeps its date, way and place (a game vertex and position, put into words when shown:
 "picked up in Darkscape, at the sawmill"), and a new one is a PDA message unless MCM's "Messages" is
-off. A found artifact stays known. The finds are the save's only Almanac state, under
-`m_data.almanac` (schema 1, plain values); a save loads cleanly with the Almanac removed, the key
-left unread.
+off. A found artifact stays known. The finds are saved in `m_data.almanac.found` (see Saves).
 
 **Learning without holding** (`almanac_learn.script`): an artifact is heard of, and so known, when
 the radio's "found an artifact" news about it reaches the player (the stalker's name and where he
@@ -189,32 +187,32 @@ PDA and owner (a mark on the object), an encrypted one once a technician decrypt
 Ecologist who isn't hostile offers a talk ("Have your people learned anything new about
 artifacts?", a dialog DXML adds to every character's list, which only Ecologists offer) and names
 one artifact, once a day each. Both tell of artifacts the player doesn't know that turn up
-somewhere, those the Zone makes on the player's level first. Immersive Identification stays a
-survey lead (1.1).
+somewhere, those the Zone makes on the player's level first.
 
-**One entry per artifact** of kind `i_arty` or `i_arty_junk`, with its containers folded in. An
-artifact that never turns up short of console commands stays out of the counts, and the source
-map backs every such call.
+**One entry per artifact** of kind `i_arty` or `i_arty_junk`, with its containers folded in. One that
+no field, Dynamic Anomalies or recipe makes stays out of the lists and counts until the player knows
+it (`almanac_page.turns_up`).
 
-**A page:**
+**An entry:**
 - The inventory's own stat card, built in game by `utils_ui.stats_table.artefact` (HD Inventory
   Icons Framework's), so G.A.M.M.A.'s numbers and caps show as the inventory shows them.
 - Tier (G.A.M.M.A.'s `tier`, not the PDA Guide's `af_rank`), weight, and the Perk-Based Artefacts
   perk in the game's own description text.
 - The detectors that list it.
 - Where the Zone makes it: the levels whose fields can yield it and the levels whose Dynamic
-  Anomalies list holds it, likeliest first; "only by crafting" or "a quest artifact" where that's
-  the case. A level, never a spot.
-- Made from and goes into, each a link to that artifact's page.
-- Who wants it: fetch tasks and Ecologist tasks that ask for it.
+  Anomalies list holds it, likeliest first, or that only the Melter makes it, or that neither the
+  fields nor the anomalies do. A level, never a spot.
+- Made from (its book, then a part a line) and goes into, each a link to that artifact's entry.
+- Who asks for it: the player's own tasks now, then the fetch tasks that may.
+- The totals from scratch, and what's still missing with what the player carries.
 
 **Knowledge, immersive by default,** with an MCM jailbreak that opens everything:
 - A new game knows what the PDA Guide has unlocked and what the player carries.
-- An artifact becomes known when it enters the inventory, when an Ecologist talks about it, from a
-  PDA, from "found an artifact" news on a faction channel, from a task that names it, and from an
-  Immersive Identification tag.
-- Reading a book opens its recipes; until then a tree shows the book a step needs and where it
-  comes from.
+- An artifact becomes known when it enters the inventory, or when the player hears of it: from "found
+  an artifact" news on a faction channel, a task that asks for it, a dead stalker's PDA or an
+  Ecologist.
+- An unread book's recipes show all the same, with the book marked unread and where it comes from.
+  "Fewer spoilers" (1.2) holds them back until it's read.
 - Unknown entries show as unknown, so the catalog doesn't spoil where the best artifacts come from.
 
 **Collecting:** found counts by tier, and when and where each was found, as Arsenal's records
@@ -233,13 +231,13 @@ the census's, offline and in game, where all 102 trees take under a millisecond.
 
 - **The tree for any artifact,** up and down: each step with its book, the Melter and its parts.
 - **How much you need:** the tree expanded down to junk artifacts and mutant parts, set against
-  what the player carries (and, with Craft From Stashes, what the stashes within its MCM range hold,
-  through its own `IterateStashesInRange`, as the workshop counts them; a line says so; a stash
-  nearby may be one never opened, so its contents count only toward crafting, never toward what's
-  known). Read in game
-  from `itms_manager.ini_craft`, the live file with DLTX, as the workshop reads it: the key's first
-  two characters dropped, 6, 8 or 10 fields, amounts over 4 one less with the "artificer
-  eagerness" achievement.
+  what the player carries.
+- **Craft From Stashes:** with it, what the stashes within its MCM range hold counts too, through its
+  own `IterateStashesInRange`, as the workshop counts them, and a line says so. A stash nearby may be
+  one never opened, so its contents count only toward crafting, never toward what's known.
+- **The recipes** are read in game from `itms_manager.ini_craft`, the live file with DLTX, as the
+  workshop reads it: the key's first two characters dropped, 6, 8 or 10 fields, amounts over 4 one
+  less with the "artificer eagerness" achievement.
 - **Books not yet read,** and where each comes from.
 - **The tree view** (after 1.0.0, the user's sample of a layered chart, 2026-11-01): the recipe's
   link opens the whole tree in the page's place, a row per layer. GAMMA's crafts each take one or
@@ -249,7 +247,7 @@ the census's, offline and in game, where all 102 trees take under a millisecond.
   counted against what the player holds, taken in `need`'s own order so the two always agree
   (`almanac_trees.layers`); one already carried cuts its branch, which dims. Each row names its book,
   its crafts and whether the book is read; the bottom row is what only the Zone makes.
-- **Later:** a plan handed to the workshop, as Workbench hands upgrades to the toolkit.
+- **Later (not built):** a plan handed to the workshop, as Workbench hands upgrades to the toolkit.
 
 ## 1.1: the survey
 
@@ -283,36 +281,31 @@ entry, and "Patient" tuning):
   when: its exact tier's hours to the nearer storm, or its coarse bracket.
 - **The message** comes in the leader's voice and portrait (`ui_inGame2_sakharov`, `_lebedev`,
   `_Hernandez`), quiet with MCM's Messages off. A Leads tab (a mast's mark) lists the artifacts with
-  word, each with its level, while there's any.
+  word, each with its level, while there's any. Nothing shows on the HUD.
 - Saved in `m_data.almanac.survey` beside the finds, plain values.
 
 **What it can say, and nothing else.** The survey never spawns, moves or reserves anything.
-- *"There is one":* an unowned artifact of that kind lies on a level now. An id sweep like the
-  despawner's finds them, on demand or once a game hour. Fields and Dynamic Anomalies spawn only
-  on the player's level (others roll on arrival), so on any other level this can only be one left
-  from an earlier visit. The in-game census found such leftovers, but half were old enough for the
-  despawner to release on arrival: a notice never names one the despawner will release.
+- *"There is one":* an unowned artifact of that kind lies on a level now. A sweep of the alife finds
+  them when the word is sent. Fields and Dynamic Anomalies spawn only on the player's level (others
+  roll on arrival), so on any other level this can only be one left from an earlier visit. The
+  in-game census found such leftovers, but half were old enough for the despawner to release on
+  arrival: a notice never names one the despawner will release.
 - *"There could be one":* a level's fields or Dynamic Anomalies list can yield it, and the level is
   due its post-emission roll (`m_data.artefact_respawn_levels`), which happens when the player
   arrives.
 
 **The gate:** standing with the chosen network, in steps as Seasons' forecasts are (200 for the
-coarse tier, 700 for the exact one there), and only artifacts on the detector the player carries.
+coarse tier, 700 for the exact one there), and only artifacts the detector in the slot lists.
 
 **Not easy:**
 - A level, never a spot.
 - A delay before word comes, and a window that ends at the next emission or psi storm.
-- One notice a day per network.
+- One question a game day (MCM), whichever network answers.
 - Others can get there first: stalkers pick artifacts up, and the despawner clears them after its
   limit (3 game days since G.A.M.M.A. 0.9.5).
 - At low standing, "there could be one" can be a miss.
 
 That is the cost players ask for, paid in standing, time and uncertainty rather than rubles.
-
-**Lore and delivery:** the Ecologists' instruments and the fields where the player has set their
-scanners. A PDA message in the network leader's voice (Sakharov, Lebedev or Major Hernandez), sent
-the way Seasons sends its forecasts, with MCM's quiet switch. A Leads list with each notice's
-expiry. Nothing on the HUD.
 
 ## 1.2: fewer spoilers
 
@@ -329,10 +322,11 @@ one; and make it retroactive.
   the inventory would show them. Detectors: one line on the detector in the slot, as using it would
   show. Where: the levels where the player picked one up off the ground (`m_data.almanac.seen`,
   counted per level on every ground take; an older save's ground find counts once), and a dim
-  "the rest you learn as you find them"; with none yet, a dim line says so. Made: a read (or built-in) book's recipe in full, an unread
-  book's only by name and where it comes from. Into: what read books make of it, and how many more
-  the unread ones hold. Wanted: only tasks asking now. Totals, what's missing and the tree: only once
-  every book on the trees' way is read; until then, the unread books and their sources.
+  "the rest you learn as you find them"; with none yet, a dim line says so. Made: a read (or
+  built-in) book's recipe in full, an unread book's only by name and where it comes from. Into: what
+  read books make of it, and how many more the unread ones hold. Wanted: only tasks asking now.
+  Totals, what's missing and the tree: only once every book on the tree's way is read; until then,
+  the unread books and their sources.
 - Not hidden: the tier tabs. An unknown artifact already sits in its tier's tab as "Unknown".
 
 **Messages** (`almanac_found`): finds within 1.5 s share one PDA message ("New in the Almanac: a,
@@ -345,7 +339,7 @@ out; the ids are pruned on later loads.
 taken back. Neither counts its level. After a load, one lying where the player dropped it counts
 once more. What's made is seen by wrapping `alife_record`, the base game's own count, which every
 item a script makes or releases passes; `server_entity_on_register` never fires for these artifacts
-(check 17: their class isn't the scripted `se_artefact`).
+(their class isn't the scripted `se_artefact`).
 
 **The despawner since 0.9.5** keeps `artefacts_spawned_time`, `ah_af_sections` and its limit
 (259200 s) file-local. `almanac_census.despawner()` reads them as `delete_artefacts`' upvalues
@@ -353,13 +347,13 @@ item a script makes or releases passes; `server_entity_on_register` never fires 
 older module fields, then to no despawner.
 
 **Whole-world sweeps** use `alife():iterate_objects` (in these exes' Lua exports), falling back to
-the id loop.
+the id loop. The in-game census goes by id, since it's spread over frames.
 
 ## Opening it, look and text
 
 - **Three ways in, the player's choice:** its own PDA tab (Modded Exes' `pda_dynamic_tabs` and
-  DXML), Mod App Creator's tile, or an MCM key that opens it flat. MAC isn't required, and the tile
-  gives way to the tab when MAC is present.
+  DXML), Mod App Creator's tile, or an MCM key that opens it flat. MAC isn't required: without it the
+  page has its tab. With it the page has the tile, unless MCM asks for the tab instead.
 - **The vanilla PDA look,** as Arsenal's.
 - **English and Russian,** reusing Seasons' term choices (КПК, параметр, a name framed rather than
   declined: «%s», a colon, parentheses) and the game's own Russian words (Плавильщик артефактов,
@@ -369,9 +363,11 @@ the id loop.
 
 ## Saves
 
-- Its own `m_data` key only: what's known, found, wanted, the survey's leads, the levels where
-  each was picked up, and the ids of artifacts stored before the Almanac came, with a schema
-  version.
+- Its own key, `m_data.almanac` (schema 1, plain values): the finds, the artifacts heard of, the
+  survey's question and leads, the levels where each was picked up, and the ids of artifacts stored
+  before the Almanac came.
+- Two marks of its own on game objects (`se_save_var`): `almanac_read` on a PDA whose notes were read,
+  `almanac_talked` on an Ecologist who has told of one today.
 - The catalog is rebuilt from the configs on each load, never saved.
 - Never writes another mod's state. Removing it leaves a save that loads as if it were never
   there.
@@ -397,15 +393,19 @@ the id loop.
 - **The workshop's `UIWorkshopCraft:UpdateItem` and `:Craft` are stubs other mods fill in**
   (Serious Workshop optimization's `ui_workshop.script`), so a hand-off to the workshop must wrap,
   never replace.
-- **`pda_16.xml` has one owner** (Seasons and INTERFECTOR both ship one); the tab goes through
-  DXML.
+- **`pda_16.xml` has one owner** (Seasons and INTERFECTOR both ship one), so the Almanac ships none:
+  the tab goes through `pda_dynamic_tabs`, the tile's section through DXML.
 - **The catalog is built once per load**, not on every PDA open (Arsenal's rebuild made 440-500 KB
-  of garbage each time). A sweep of the world's objects runs on demand or once a game hour.
+  of garbage each time). A sweep of the world's objects runs only when it's needed: for the catalog,
+  for what's stored at a save's first load, for the in-game census, and when the survey answers from
+  its second step.
 
 ## Partners
 
+Seasons is the one partner built in; the rest are ideas.
+
 - **Seasons of the Zone:** `sotz_api.blowout()`'s network and tier, so one standing buys forecast
-  and survey, and its forecast's next emission ends a notice.
+  and survey, and its forecast says when a lead lapses.
 - **Factions of the Zone:** trust tiers in place of raw goodwill once they exist; a war can cut a
   network.
 - **Arsenal:** links between pages; patterns and tools copied (each repo stands alone).
@@ -426,7 +426,6 @@ the id loop.
 
 - Whether the survey's defaults (one question a game day, word in 1-3 game hours, a level named in
   proportion to its odds to the power 1 + 3s) feel right in play; all but the last are MCM options.
-- Immersive Identification's finds as a survey lead, through its public calls only (not in 1.1).
 - How many artifacts a real play session leaves per level, and how often a field or Dynamic
   Anomalies actually yields one after an emission: the in-game census, left on through play, would
   answer both.

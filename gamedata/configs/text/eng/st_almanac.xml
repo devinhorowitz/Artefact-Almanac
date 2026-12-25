@@ -222,16 +222,16 @@
 		<text>From scratch</text>
 	</string>
 	<string id="st_almanac_totals">
-		<text>%s crafts, %s artifacts nothing makes, %s mutant parts:</text>
+		<text>Crafts: %s; artifacts nothing makes: %s; mutant parts: %s.</text>
 	</string>
 	<string id="st_almanac_h_need">
 		<text>With what you carry</text>
 	</string>
 	<string id="st_almanac_need_done">
-		<text>You have everything: %s crafts.</text>
+		<text>You have everything. Crafts: %s.</text>
 	</string>
 	<string id="st_almanac_need_missing">
-		<text>%s crafts; still missing %s:</text>
+		<text>Crafts: %s; still missing: %s.</text>
 	</string>
 	<string id="st_almanac_need_book">
 		<text>Not read yet: %s. %s</text>
@@ -256,7 +256,7 @@
 		<text>Messages</text>
 	</string>
 	<string id="ui_mcm_almanac_news_desc">
-		<text>A PDA message when an artifact you hadn't found before comes into your hands, or you hear of one you didn't know.</text>
+		<text>A PDA message when an artifact you hadn't found before comes into your hands, you hear of one you didn't know, or the survey sends word. Off, the survey's word still shows in the Almanac.</text>
 	</string>
 	<string id="ui_mcm_almanac_pda_tab">
 		<text>Its own PDA tab</text>
@@ -280,7 +280,7 @@
 		<text>%s: crafting tree</text>
 	</string>
 	<string id="st_almanac_tree_sum">
-		<text>%s crafts in %s layers. %s artifacts only the Zone makes, %s mutant parts.</text>
+		<text>Crafts: %s; layers: %s. Artifacts only the Zone makes: %s; mutant parts: %s.</text>
 	</string>
 	<string id="st_almanac_tree_back">
 		<text>&lt; Back</text>
@@ -325,10 +325,10 @@
 		<text>%s; Klondaik level %s</text>
 	</string>
 	<string id="st_almanac_totals_items">
-		<text>%s crafts, %s artifacts nothing makes, %s mutant parts, %s other items:</text>
+		<text>Crafts: %s; artifacts nothing makes: %s; mutant parts: %s; other items: %s.</text>
 	</string>
 	<string id="st_almanac_tree_sum_items">
-		<text>%s crafts in %s layers. %s artifacts only the Zone makes, %s mutant parts, %s other items.</text>
+		<text>Crafts: %s; layers: %s. Artifacts only the Zone makes: %s; mutant parts: %s; other items: %s.</text>
 	</string>
 	<string id="st_almanac_group_leads">
 		<text>Leads</text>
@@ -373,7 +373,7 @@
 		<text>within the hour</text>
 	</string>
 	<string id="st_almanac_survey_lapse_hours">
-		<text>in about %s hours</text>
+		<text>in about %s h</text>
 	</string>
 	<string id="st_almanac_survey_lapse_band_2">
 		<text>within 2 hours</text>
@@ -487,7 +487,7 @@
 		<text>Survey: standing for word that one could turn up</text>
 	</string>
 	<string id="ui_mcm_almanac_survey_could_desc">
-		<text>From this standing the network names a level its next roll could make one on. The nearer the next step, the likelier the level it names.</text>
+		<text>From this standing the network names a level where the Zone's next roll could make one. The nearer the next step, the likelier the level it names.</text>
 	</string>
 	<string id="ui_mcm_almanac_survey_is">
 		<text>Survey: standing for word that one is there</text>
@@ -523,7 +523,7 @@
 		<text>Fewer spoilers</text>
 	</string>
 	<string id="ui_mcm_almanac_spoilers_desc">
-		<text>An entry shows only what you have learned, entries opened before included. Heard of only: its name and how you heard of it. Once you have held one: what your inventory shows of it, whether your detector senses it, the levels where you picked one up, and the recipes in the books you have read. Show everything overrides it.</text>
+		<text>An entry shows only what you have learned, entries opened before included. Heard of only: its name, how you heard of it, and the survey. Once you have held one: what your inventory shows of it, whether your detector senses it, the levels where you picked one up, and the recipes in the books you have read. Show everything overrides it.</text>
 	</string>
 	<string id="st_almanac_spoil_heard">
 		<text>Heard of only. Hold one to learn more.</text>

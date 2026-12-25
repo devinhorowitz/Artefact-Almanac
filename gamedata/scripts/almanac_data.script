@@ -262,9 +262,6 @@ local function traders()
     return out
 end
 
--- one field config: for each layer, the chance that one pick names each artifact (a pick takes one
--- of the layer's groups at random, then one of the group's artifacts; a group that isn't
--- registered spawns nothing)
 -- a field's pick from its list of groups: one of them, then one artifact of it, each as likely; a
 -- name that is no registered group picks nothing
 local function layer_of(C, names)
@@ -282,6 +279,7 @@ local function layer_of(C, names)
     return { groups = names, picks = picks, nothing = nothing }
 end
 
+-- one field config: for each of its layers, the chance that one pick names each artifact
 local function read_field(C, f)
     local ini = ini_file(f.path)
     local az = "anomal_zone"

@@ -11,8 +11,8 @@ and ask whenever something doesn't match what this guide describes.
 
 ## Rules
 
-- Change only `mods\Artefact Almanac` and one line of the active profile's `modlist.txt`. Leave
-  every other mod, setting and file alone.
+- Change only the Almanac's own folder under `mods\` and one line of the active profile's
+  `modlist.txt`. Leave every other mod, setting and file alone.
 - Never delete. Move anything you replace into a backup folder (below) and say where it went.
 - Never press, start or suggest the GAMMA launcher's **Update** button; it can reset the
   player's mod list.
@@ -33,7 +33,8 @@ and ask whenever something doesn't match what this guide describes.
 
 It is installed if a folder under `mods\` has `gamedata\scripts\almanac_page.script`. Its version
 is the `VERSION = "x.y.z"` line in that script. Below, `<folder>` is that folder's name, or
-`Artefact Almanac` for a new install. Installed and current: say so and stop.
+`Artefact Almanac` for a new install. If that version is the latest release's (step 3.1), say so and
+stop.
 
 ## 3. Download and check the release
 
@@ -70,6 +71,6 @@ is the `VERSION = "x.y.z"` line in that script. Below, `<folder>` is that folder
 
 ## Removing it
 
-Close MO2 and the game, change `+Artefact Almanac` to `-Artefact Almanac` in `modlist.txt`, and
+Close MO2 and the game, change `+<folder>` to `-<folder>` in the profile's `modlist.txt`, and
 move `mods\<folder>` to `mods_backup\`. Nothing is needed in the game first: every save loads
 without it.

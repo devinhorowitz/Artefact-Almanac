@@ -224,7 +224,7 @@ def main():
         tip("news af_c 5")
         g.TIP_RESULT = None
         eq("failed to send", len(calls()), 1)
-        # the cap: past 64 queued, the oldest are forgotten
+        # the cap: past 64 queued, the ones before are all forgotten
         dnm.FoundArtefact(dnm, vasya, g.item("af_b"), None)   # "news af_b 6"
         for i in range(70):
             dnm.FoundArtefact(dnm, g.stalker("S%d" % i), g.item("af_c"), None)

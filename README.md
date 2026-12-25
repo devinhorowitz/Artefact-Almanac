@@ -15,18 +15,23 @@ sibling to [Seasons of the Zone](https://github.com/devinhorowitz/seasonsofthezo
 ## Status
 
 1.2.2 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
-spoilers. The plan is in [docs/DESIGN.md](docs/DESIGN.md).
+spoilers. How it's built and what may come later are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How it plays
 
-**The page.** The Almanac in your PDA: tabs across the top for all, junk and each tier, marked with
-the chevrons your inventory puts on an artifact of that tier, and for each artifact the inventory's
-own stat card, the detectors that show it, where the Zone makes it (anomaly fields and shifting
-anomalies, by level), its recipe at the Artefact Melter and the book it needs (with who sells or
-carries a book you haven't read), what it goes into, who may ask you for one, how much it takes from
-scratch, and how much you still lack with what you carry (with Craft From Stashes, your stashes
-within its range count too, as at the workshop). Every artifact an entry names is a link to its own
-entry. In English and Russian.
+**The page.** The Almanac in your PDA, in English and Russian. Tabs across the top hold all
+artifacts, junk and each tier, marked with the chevrons your inventory puts on an artifact of that
+tier. An artifact's entry has:
+
+- the inventory's own stat card and the detectors that show it;
+- where the Zone makes it: anomaly fields and shifting anomalies, by level;
+- its recipe at the Artefact Melter and the book it needs, with who sells or carries a book you
+  haven't read;
+- what it goes into, and who may ask you for one;
+- how much it takes from scratch, and how much you still lack with what you carry. With Craft From
+  Stashes, your stashes within its range count too, as at the workshop.
+
+The artifacts an entry names link to their own entries.
 
 **The crafting tree.** From an artifact's recipe, its whole tree, layer by layer: the artifact at the
 top, each craft's artifacts on the row below, down to the ones only the Zone makes. Each artifact
@@ -40,14 +45,16 @@ need and whether you've read it. An artifact you already carry cuts its branch.
 **The survey.** On an artifact's entry, ask a scientific network where one could be: the Ecologists,
 Clear Sky or the ISG (with Seasons of the Zone, its forecast's network, so one standing buys both).
 Word comes a few game hours later as a PDA message from Sakharov, Lebedev or Major Hernandez. It
-names a level, never a spot, and is good until the next emission or psi storm. From 200 standing
-it says where one could turn up when you get there, often a poor guess at first; from 700 it can say
-where one lies free right now, or names the likeliest level and its odds. The network looks only
-for what the detector in your slot senses, and answers one question a game day. Leads get a tab of
-their own while they last.
+names a level, never a spot, and is good until the next emission or psi storm.
+
+- From 200 standing it says where one could turn up when you get there, often a poor guess at first.
+- From 700 it can say where one lies free right now, or else names the likeliest level and its odds.
+- The network looks only for what the detector in your slot senses, and answers one question a game
+  day.
+- Leads get a tab of their own while they last.
 
 **Open it your way:** its own PDA tab, Mod App Creator's tile (if you have MAC; MCM swaps it for the
-tab), or a key (MCM) that opens it flat and sharp.
+tab), or a key you set in MCM that opens it flat and sharp.
 
 ![The Almanac's tile in Mod App Creator's launcher](media/launcher.jpg)
 
@@ -57,21 +64,29 @@ tab), or a key (MCM) that opens it flat and sharp.
 up, looted, bought, given, received for a task, made at the Melter) and where, and tells you on the
 PDA.
 
-**Hearing of one.** You don't have to hold an artifact to learn of it: when the radio reports that a
-stalker found one, one of your tasks asks you for one, a dead stalker's PDA you pick up has notes on
-it, or an Ecologist tells you of it (ask them; once a day each), it stops being unknown, and its
-entry says who and where. Artifacts you haven't come to know stay unknown; MCM's "Show everything"
-opens them all.
+**Hearing of one.** You don't have to hold an artifact to learn of it. It stops being unknown, and
+its entry says who told you and where, when:
 
-**Fewer spoilers** (MCM, off by default): an entry shows only what you have learned, entries opened
-before included. Heard of only: its name, how you heard of it, and the survey. Once you have held
-one: what your inventory shows of it, whether the detector in your slot senses it, the levels where
-you picked one up, and the recipes in the books you have read. The crafting tree and what it takes
-in all open once you have read every book on the way.
+- the radio reports that a stalker found one;
+- one of your tasks asks you for one;
+- a dead stalker's PDA you pick up has notes on it;
+- an Ecologist tells you of it (ask them; once a day each).
+
+An artifact whose article is open in the PDA's Guide is known too. The rest stay unknown; MCM's
+"Show everything" opens them all.
 
 ![Asking an Ecologist](media/ecologist.jpg)
 
 ![What the Ecologist told you, and the artifacts you don't know yet](media/heard-of-one.jpg)
+
+**Fewer spoilers** (MCM, off by default): an entry shows only what you have learned, entries opened
+before included.
+
+- Heard of only: its name, how you heard of it, the survey, and any task asking you for one now.
+- Once you have held one (or its Guide article is open): what your inventory shows of it, whether
+  the detector in your slot senses it, the levels where you picked one up, and the recipes in the
+  books you have read.
+- The crafting tree and what it takes in all open once you have read every book on the way.
 
 It leaves the game's economy alone: no spawns, prices, loot or stats change. The survey only reads
 the world as it is; it never spawns, moves or saves an artifact for you.
@@ -126,25 +141,25 @@ each roll is expected to make (Artefacts Reinvention's fields, Dynamic Anomalies
 sweep for one lying free that no despawner or arrival clears first. It reads only; its questions
 and leads are saved beside the finds.
 
-`python -I tools/build.py` checks the mod and installs it as the MO2 mod "Artefact Almanac"
-(`--mods <folder>` for another MO2 instance). `python -I tools/release.py` packages a release zip
-in `build/`. `python -I tools/catalog_lua.py` runs the catalog over an install's configs and
-compares it with the offline census. `python -I tools/traders.py` rewrites
-`gamedata/configs/plugins/almanac_traders.ltx`, which traders use which trade config (the game can't
-read that from NPC logic); rerun it when `catalog_lua.py` says the map is stale.
+**The tools** need Python 3 and `lupa` with LuaJIT 2.0. Those that read an install find it by
+`ALMANAC_GAMMA`, `ALMANAC_PROFILE`, `ALMANAC_ANOMALY` and `ALMANAC_BASE_CONFIGS` (see
+`tools/gamecfg.py`).
 
-**The census** reads an install's configs as the game would (Mod Organizer 2's file order and
-DLTX) and writes what the Almanac shows: every artifact with its card, tier, perk and detectors;
-every recipe and each artifact's tree to the bottom; each level's fields and Dynamic Anomalies
-list; who sells or drops each book and the Artefact Melter; and the artifacts that never turn up.
-It changes nothing.
-
-```
-python -I tools/census.py [OUT_DIR]
-```
-
-Paths come from `ALMANAC_GAMMA`, `ALMANAC_PROFILE`, `ALMANAC_ANOMALY` and `ALMANAC_BASE_CONFIGS`
-(see `tools/gamecfg.py`). It needs Python 3 and `lupa` with LuaJIT 2.0.
+- `python -I tools/build.py --mods <folder>` checks the mod and installs it into that MO2 mods folder
+  as "Artefact Almanac". `--check` only checks. With neither, it installs into `ALMANAC_GAMMA`'s mods
+  folder, and only while a lock file says it may (see the top of the file).
+- `python -I tools/release.py` packages a release zip in `build/`.
+- `python -I tools/census.py [OUT_DIR]` is the offline census: it reads an install's configs as the
+  game would (Mod Organizer 2's file order and DLTX) and writes `census.json` and `CENSUS.md`. They
+  list every artifact with its card, tier, perk and detectors; every recipe and each artifact's tree
+  to the bottom; each level's fields and Dynamic Anomalies list; who sells or drops each book and the
+  Artefact Melter; and the artifacts that never turn up. It changes nothing in the install.
+- `python -I tools/catalog_lua.py` runs the catalog over an install's configs and compares it with
+  the offline census.
+- `python -I tools/traders.py` rewrites `gamedata/configs/plugins/almanac_traders.ltx`, which traders
+  use which trade config (the game can't read that from NPC logic). Rerun it when `catalog_lua.py`
+  says the map is stale.
+- `python -I tools/make_art.py` redraws the mod's textures. It needs Pillow, not `lupa`.
 
 ## Tests
 

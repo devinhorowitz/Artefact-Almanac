@@ -4,8 +4,9 @@ trees (almanac_trees), so it can be tested away from the UI; ui_almanac.script o
 Every word is a string id.
 
 What the player knows: an artifact they have found (almanac_found: one has been in their
-inventory), one they carry, one whose PDA Guide article is open, or everything with MCM's jailbreak. An unknown artifact is listed as unknown, and only once some way of
-the Zone makes it (a field, Dynamic Anomalies, a recipe); a known one is always listed.
+inventory), one they carry, one they have heard of (almanac_learn), one whose PDA Guide article is
+open, or everything with MCM's jailbreak. An unknown artifact is listed as unknown, and only if the
+Zone makes it some way (a field, Dynamic Anomalies, a recipe); a known one is always listed.
 
 With MCM's "Fewer spoilers" an entry shows only what the player has learned, worked out each time
 it's shown, so it holds for entries opened before the option was on. Heard of only: its name, how
@@ -18,10 +19,10 @@ With Artefact Identification, a type scientists haven't identified yet has no na
 so nothing here tells what an unknown one in the pack is (hidden): holding one opens no entry, counts
 nowhere and adds nothing to a recipe; one heard of keeps its name and how, whatever MCM says.
 
-    almanac_page.groups()            the left column: { { id, name, known, total }, ... }
-    almanac_page.rows(group)         the middle column: { { sec, name, known }, ... }
-    almanac_page.entry(sec, have)    the right column: { name, sec, known, blocks = { { heading,
-                                     lines = { { text, role }, ... } }, ... } }
+    almanac_page.groups()            the tabs: { { id, name, known, total, found }, ... }
+    almanac_page.rows(group)         a tab's list: { { sec, name, known }, ... }
+    almanac_page.entry(sec, have)    the entry beside it: { name, sec, known, ..., blocks = {
+                                     { heading, lines = { { text, role, link, how }, ... } }, ... } }
     almanac_page.tree(sec, have)     the crafting tree view: its layers, rows and nodes in words
 --]]
 
@@ -88,7 +89,7 @@ function found(sec)
     return almanac_found ~= nil and almanac_found.is_found(sec) == true and not hidden(sec)
 end
 
--- heard of without holding one (almanac_learn: the radio, a task)
+-- heard of without holding one (almanac_learn: the radio, a task, a PDA, an Ecologist)
 function learned(sec)
     return almanac_found ~= nil and almanac_found.is_learned(sec) == true
 end
@@ -310,7 +311,6 @@ function shown_tier(a)
     end
 end
 
--- the kind and tier line
 -- Klondaik's names for its artifact levels (k_art_level), its own strings, as its Melter shows them
 local ART_LEVELS = {
     [-1] = "st_art_level_m1", [0] = "st_art_level_0", [1] = "st_art_level_1", [2] = "st_art_level_2",
@@ -321,6 +321,7 @@ local ART_LEVELS = {
     [16] = "st_art_level_4_unique", [17] = "st_art_level_absolute_unique",
 }
 
+-- the kind and tier line
 function kind_line(a)
     local s
     if a.kind == "i_arty_junk" then
@@ -743,8 +744,8 @@ local function asking_block(a)
     return { heading = t("st_almanac_h_wanted"), lines = lines }
 end
 
--- the books on the way to making one (the trees' first recipes) not read yet, by name, most of a
--- chain's first: { book, ... }; {} when all are read or nothing makes it
+-- the books on the way to making one (the trees' first recipes) not read yet, sorted by name:
+-- { book, ... }; {} when all are read or nothing makes it
 function unread_books(sec, eager, C)
     local tt = almanac_trees.totals(sec, eager, C)
     local out = {}
