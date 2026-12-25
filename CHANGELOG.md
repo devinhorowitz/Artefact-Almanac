@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3 — 2026-12-25
+
+- **Clearer texts:** in English, a crafting tree's counts read "Crafts: 1; layers: 2" instead of
+  "1 crafts in 2 layers". MCM's Messages option says it covers the survey's word, and Fewer
+  spoilers says an artifact you have only heard of keeps its survey, in English and Russian.
+- The README and the install guide are up to date and easier to read. How the mod works is the
+  same.
+
 ## 1.2.2 — 2026-12-23
 
 - **Artefact Identification:** with that mod, the Almanac no longer tells you what an unidentified

@@ -26,7 +26,7 @@ nowhere and adds nothing to a recipe; one heard of keeps its name and how, whate
     almanac_page.tree(sec, have)     the crafting tree view: its layers, rows and nodes in words
 --]]
 
-VERSION = "1.2.2"
+VERSION = "1.2.3"
 
 -- the page's tabs, in order: every artifact, then junk, then each tier as the game shows it, then
 -- the rest. A group's tier is the configs' (see shown_tier): tier 1 holds the configs' tier 2
