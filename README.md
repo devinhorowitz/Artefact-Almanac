@@ -14,7 +14,7 @@ sibling to [Seasons of the Zone](https://github.com/devinhorowitz/seasonsofthezo
 
 ## Status
 
-1.2.2 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
+1.2.3 is the latest release: the almanac, the crafting trees, the survey, and an option for fewer
 spoilers. How it's built and what may come later are in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## How it plays
