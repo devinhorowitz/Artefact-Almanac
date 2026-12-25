@@ -26,6 +26,15 @@ SCRIPT = os.path.join(HERE, "..", "gamedata", "scripts", "almanac_census.script"
 
 #: name -> (text in the script, its broken replacement); each must make this test fail
 MUTANTS = {
+    # the log's size
+    "log_unbounded": ("    if (f:seek(\"end\") or 0) >= MAX_BYTES then\n", "    if false then\n"),
+    "log_anew_each_time": ("    if (f:seek(\"end\") or 0) >= MAX_BYTES then\n", "    if true then\n"),
+    "log_dropped": ("            assert(os.rename(aside, old))\n", "            os.remove(aside)\n"),
+    "log_before_stays": ("            os.remove(old)\n", "            assert(not io.open(old))\n"),
+    "log_before_first": ("            os.remove(aside)\n", "            os.remove(aside)\n            os.remove(old)\n"),
+    "log_stray_aside": ("            os.remove(aside)\n", "            assert(not io.open(aside))\n"),
+    "log_full_unguarded": ("        local ok, err = pcall(function()\n            local aside", "        local ok, err = true, (function(g) return g() end)(function()\n            local aside"),
+    "log_full_silent": ('            printf("! [almanac-census] the log is full', '            local _ = ("! [almanac-census] the log is full'),
     "free_is_owned": ("if pid == nil or pid >= 65535 then", "if pid == nil then"),
     "actor_owner": ("    if pid == AC_ID then\n", "    if false then\n"),
     "gone_owner": ('    if not p then\n        return "other"', '    if not p then\n        return nil'),
@@ -59,12 +68,10 @@ MUTANTS = {
     "broken_stays": ("    if not ok then\n        walk = nil\n", "    if not ok then\n"),
     "frames_uncounted": ("    w.c.frames = w.c.frames + 1\n", ""),
     "time_of_last_frame": ("    w.sec = w.sec + (os.clock() - t0)\n", "    w.sec = os.clock() - t0\n"),
-    "overwrite": ('io.open(path(), "a")', 'io.open(path(), "w")'),
+    "overwrite": ('    f:write(line, "\\n")\n', '    f:close() f = io.open(p, "w") f:write(line, "\\n")\n'),
     "unguarded": ("    local ok, err = pcall(frame, cause)\n", "    local ok, err = true, frame(cause)\n"),
-    "log_failure_stops": ('    local ok, err = pcall(function()\n        local f = assert(io.open(path(), "a"))\n'
-                          '        f:write(to_json(c), "\\n")\n        f:close()\n    end)\n',
-                          '    local f = assert(io.open(path(), "a"))\n    f:write(to_json(c), "\\n")\n'
-                          '    f:close()\n    local ok, err = true, nil\n'),
+    "log_failure_stops": ("    local ok, err = pcall(function() append(to_json(c)) end)\n",
+                          "    append(to_json(c))\n    local ok, err = true, nil\n"),
     "quote": ("if ch == '\"' then return '\\\\\"' end", "if ch == '\"' then return '\"' end"),
     "unsorted": ("        table.sort(keys)\n", ""),
     "no_real": ('    c.real = os.date("%Y-%m-%d %H:%M:%S")\n', ""),
@@ -371,6 +378,35 @@ def main():
         after = len([x for x in g.LOG.values() if x.startswith("[almanac-census]")])
         eq("summary despite the log", after - before, 1)
         eq("the log failure is logged", any(x.startswith("! [almanac-census] the log:") for x in g.LOG.values()), True)
+
+        # a full log: put aside as the old one, a new one started; the next time, the one before
+        # goes. One another program holds is written on, and says so
+        g.OUTDIR = tmp.replace("\\", "/")
+        had = len(lines())
+        old_file = os.path.join(tmp, "almanac_census.old.jsonl")
+
+        def sizes():
+            return tuple(len(open(p, encoding="utf-8").read().splitlines()) if os.path.isfile(p) else None
+                         for p in (log_file, old_file))
+
+        def another():
+            cb.actor_on_interaction("anomalies", None, "emission_end")
+            tick(30000)
+            return sizes()
+        eq("the log's limit", g.MAX_BYTES, 5 * 1024 * 1024)
+        eq("far from it", sizes(), (had, None))
+        g.MAX_BYTES = os.path.getsize(log_file) + 1
+        eq("a byte under the limit", another(), (had + 1, None))
+        eq("full: a new one, the full one beside it", another(), (1, had + 1))
+        g.MAX_BYTES = 1
+        with open(log_file + ".tmp", "w") as f:
+            f.write("left by a game that stopped halfway")
+        eq("full again: the one before goes", (another(), os.path.exists(log_file + ".tmp")), ((1, 1), False))
+        said = len(g.LOG)
+        lua.execute("RENAME = os.rename; os.rename = function() return nil, 'locked' end")
+        eq("one that can't be moved is written on", another(), (2, 1))
+        lua.execute("os.rename = RENAME")
+        eq("and says so", [("the log is full" in x and "locked" in x) for x in list(g.LOG.values())[said:]], [True, False])
     except Exception as e:
         fails.append("the run crashed: %s" % str(e).splitlines()[0])
     finally:

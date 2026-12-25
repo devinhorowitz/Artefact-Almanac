@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The census log no longer grows forever.** At 5 MB, `almanac_census.jsonl` becomes
+  `almanac_census.old.jsonl` and a new one is started, so the two take about 10 MB at most. A log
+  that is bigger than that already is kept whole as the old one, until the new one is full too;
+  copy it somewhere else first if you want it for good.
+
 ## 1.2.3 — 2026-12-25
 
 - **Clearer texts:** in English, a crafting tree's counts read "Crafts: 1; layers: 2" instead of

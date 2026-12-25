@@ -6,7 +6,8 @@ counts every artifact the alife holds, level by level: the ones lying free, by s
 spawned them (a field or Dynamic Anomalies) and how long ago Artefacts Reinvention's despawner
 first saw them, and the ones someone owns (the player, a stalker, a box, a mutant). It also lists
 the levels due their post-emission roll. It only reads. Each census is one JSON line in
-$app_data_root$\almanac_census.jsonl and a summary line in the game's log.
+$app_data_root$\almanac_census.jsonl and a summary line in the game's log. The file starts anew at
+MAX_BYTES, and the one before it is kept beside it, as almanac_census.old.jsonl.
 
 The waits let the arrival's rolls and the despawner run first: the fields roll at the first
 update, Dynamic Anomalies on arrival, and an emission's field roll right as it ends.
@@ -17,6 +18,8 @@ one frame it was a hitch of 17 to 40 ms.
 
 VERSION = "1.2.3"
 FILE = "almanac_census.jsonl"
+OLD_FILE = "almanac_census.old.jsonl"
+MAX_BYTES = 5 * 1024 * 1024     -- how big the log grows before a new one is started
 
 AFTER_LOAD_MS = 45000       -- the wait after a load before its census
 AFTER_STORM_MS = 30000      -- the wait after an emission or psi storm ends
@@ -299,6 +302,31 @@ function path()
     return getFS():update_path("$app_data_root$", FILE)
 end
 
+-- Add a line to the log. Once the log is MAX_BYTES it becomes the old one (OLD_FILE), in the place
+-- of the one before, and a new one is started, so the two never take much more than twice that. The
+-- one before goes only once this one is out of the way: a file another program holds open can't be
+-- moved, and the log then goes on as it is.
+local function append(line)
+    local p, old = path(), getFS():update_path("$app_data_root$", OLD_FILE)
+    local f = assert(io.open(p, "a"))
+    if (f:seek("end") or 0) >= MAX_BYTES then
+        f:close()
+        local ok, err = pcall(function()
+            local aside = p .. ".tmp"
+            os.remove(aside)
+            assert(os.rename(p, aside))
+            os.remove(old)
+            assert(os.rename(aside, old))
+        end)
+        if not ok then
+            printf("! [almanac-census] the log is full, and could not be put aside: %s", tostring(err))
+        end
+        f = assert(io.open(p, "a"))
+    end
+    f:write(line, "\n")
+    f:close()
+end
+
 function summary(c)
     local here = c.levels[c.level]
     local free, elsewhere, owned = here and here.free or 0, 0, 0
@@ -316,11 +344,7 @@ end
 
 -- write a finished census: its line in the file, its summary in the game's log
 local function write(c)
-    local ok, err = pcall(function()
-        local f = assert(io.open(path(), "a"))
-        f:write(to_json(c), "\n")
-        f:close()
-    end)
+    local ok, err = pcall(function() append(to_json(c)) end)
     if not ok then
         printf("! [almanac-census] the log: %s", tostring(err))
     end
