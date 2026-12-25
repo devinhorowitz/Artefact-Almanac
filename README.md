@@ -119,7 +119,9 @@ ones lying free, by kind, with who spawned them (a field or Dynamic Anomalies) a
 Artefacts Reinvention's despawner first saw them, and the ones someone owns (you, a stalker, a box,
 a mutant). It also lists the levels due their post-emission roll. It only reads, and spreads its
 work over a second or two of frames. Each census is one line in `almanac_census.jsonl` in the game's
-appdata folder (`<Anomaly>\appdata`), with a summary line in the game's log:
+appdata folder (`<Anomaly>\appdata`), with a summary line in the game's log. At 5 MB the file
+becomes `almanac_census.old.jsonl`, in the place of the one before, and a new one is started, so the
+two take about 10 MB at most.
 
 ```
 [almanac-census] 2018-11-02 08:47 (load) on k01_darkscape: 3 free here, 23 free elsewhere, 15 owned, 33 levels due, 31 ms over 66 frames
