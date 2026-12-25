@@ -1,6 +1,7 @@
 """Check the Artefact Almanac and install it as an MO2 mod.
 
-Checks: every script compiles under LuaJIT 2.0, every script's VERSION matches this build's, and
+Checks: every script compiles under LuaJIT 2.0, every script's VERSION matches this build's, every
+XML parses, the string ids and textures in use are defined, every language has the English ids, and
 the tests pass. Only then mirrors gamedata/ into <mods>\\Artefact Almanac\\gamedata (files no
 longer in the source are removed there) and writes its meta.ini.
 

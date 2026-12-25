@@ -135,7 +135,7 @@
 		<texture r="110" g="110" b="110">almanac_px</texture>
 	</tree_wire>
 
-	<!-- footer: the jailbreak line while MCM shows everything, and the app and its version -->
+	<!-- footer: MCM's note while it shows everything or fewer spoilers, and the app and its version -->
 	<rule_foot x="28" y="681" width="764" height="1" stretch="1">
 		<texture r="90" g="90" b="90">almanac_px</texture>
 	</rule_foot>

@@ -148,9 +148,9 @@ local function on_identified(sec, how)
     end
 end
 
--- learn of an artifact without holding one (almanac_learn: the radio, a task): kept like a find,
--- once, and only while it isn't found (or is, and still to be identified); returns the artifact when
--- it's new
+-- learn of an artifact without holding one (almanac_learn: the radio, a task, a PDA, an Ecologist):
+-- kept like a find, once, and only while it isn't found (or is, and still to be identified); returns
+-- the artifact when it's new
 function learn(sec, how, quiet)
     local a = artifact_of(sec)
     if not a or learned[a] or (found[a] and not hidden(a)) then
